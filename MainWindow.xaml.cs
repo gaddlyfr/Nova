@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Nova.Core;
 using Forms = System.Windows.Forms;
@@ -32,20 +33,28 @@ public partial class MainWindow : Window
 
     public void Toggle()
     {
-        if (IsVisible) HideLauncher();
+        if (IsVisible && !_hidePending) HideLauncher();
         else ShowLauncher();
     }
 
     public void ShowLauncher()
     {
-        PositionOnActiveScreen();
+        // A finished animation keeps holding Opacity=1, so it must be removed before resetting to 0 —
+        // otherwise the window pops up fully visible with the previous frame and then fades in again (flicker).
+        _hidePending = false;
+        Root.BeginAnimation(OpacityProperty, null);
         Root.Opacity = 0;
+
+        // Build the content and size the window before it becomes visible.
+        Refresh();
+        UpdateLayout();
+        PositionOnActiveScreen();
+
         Show();
         Activate();
         Native.SetForegroundWindow(Handle);
         SearchBox.Focus();
         Keyboard.Focus(SearchBox);
-        Refresh();
 
         Root.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(110)));
     }
@@ -60,10 +69,29 @@ public partial class MainWindow : Window
     public void HideLauncher()
     {
         if (!IsVisible) return;
+        if (_hidePending) return;
         _fileCts?.Cancel();
-        Hide();
+
+        // A layered (transparent) window keeps its last rendered frame and shows it for a moment on the next Show().
+        // So first render an invisible, empty frame and only then hide the window.
+        Root.BeginAnimation(OpacityProperty, null);
+        Root.Opacity = 0;
         SearchBox.Clear();
+        _hidePending = true;
+
+        int frames = 0;
+        void OnFrame(object? s, EventArgs e)
+        {
+            if (_hidePending && ++frames < 3) return;
+            CompositionTarget.Rendering -= OnFrame;
+            if (!_hidePending) return; // shown again in the meantime
+            _hidePending = false;
+            Hide();
+        }
+        CompositionTarget.Rendering += OnFrame;
     }
+
+    private bool _hidePending;
 
     private void PositionOnActiveScreen()
     {
