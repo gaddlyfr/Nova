@@ -7,11 +7,7 @@ Natywny (C# / WPF, .NET 9), 10 motywów kolorystycznych, bez telemetrii, działa
 
 ## Pobieranie
 
-```powershell
-winget install Gaddly.Nova
-```
-
-Albo ręcznie: najnowsza wersja: **[Releases](https://github.com/gaddlyfr/Nova/releases/latest)** — pobierz `Nova-<wersja>-win-x64.zip`, rozpakuj i uruchom `Nova.exe` (działa od razu, bez instalowania .NET).
+Najnowsza wersja: **[Releases](https://github.com/gaddlyfr/Nova/releases/latest)** — pobierz `Nova-<wersja>-win-x64.zip`, rozpakuj i uruchom `Nova.exe` (działa od razu, bez instalowania .NET).
 
 Plik nie jest podpisany certyfikatem, więc przy pierwszym uruchomieniu Windows SmartScreen może pokazać ostrzeżenie: **Więcej informacji → Uruchom mimo to**.
 
