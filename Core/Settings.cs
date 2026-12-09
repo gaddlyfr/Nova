@@ -28,6 +28,9 @@ public sealed class Settings
     public List<SavedItem> Pinned { get; set; } = [];
     public List<SavedItem> Hidden { get; set; } = [];
 
+    /// <summary>User-defined words (Ustawienia → Skróty).</summary>
+    public List<Shortcut> Shortcuts { get; set; } = [];
+
     /// <summary>File search skips everything inside these folders.</summary>
     public List<string> ExcludedFolders { get; set; } = [];
 

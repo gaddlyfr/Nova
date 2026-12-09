@@ -81,6 +81,9 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
         var special = SpecialQuery(q);
         if (special != null) return special;
 
+        var custom = ShortcutWithText(q);
+        if (custom != null) list.Add(custom);
+
         var web = WebPrefixItem(q);
         if (web != null) list.Add(web);
 
@@ -132,6 +135,8 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
                 matches.Add((s + c.Bonus + Usage.Boost(c.Id) + (pin ? 500 : 0), c.Title, () => Mark(CommandItem(c), pin)));
             }
         }
+
+        matches.AddRange(MatchShortcuts(nq, hidden, pinned));
 
         if (settings is { ShowWindows: true })
         {
@@ -225,6 +230,7 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
             return _appsByPath.TryGetValue(id[4..], out var app) ? AppItem(app) : null;
         if (id.StartsWith("sys:"))
             return Commands.FirstOrDefault(c => c.Id == id) is { } c ? CommandItem(c) : null;
+        if (id.StartsWith("cut:")) return ShortcutFromId(id);
         if (id.StartsWith("file:"))
         {
             var p = id[5..];

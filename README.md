@@ -7,7 +7,11 @@ Natywny (C# / WPF, .NET 9), 10 motywów kolorystycznych, bez telemetrii, działa
 
 ## Pobieranie
 
-Najnowsza wersja: **[Releases](https://github.com/gaddlyfr/Nova/releases/latest)** — pobierz `Nova-<wersja>-win-x64.zip`, rozpakuj i uruchom `Nova.exe` (działa od razu, bez instalowania .NET).
+```powershell
+winget install Gaddly.Nova
+```
+
+Albo ręcznie: najnowsza wersja: **[Releases](https://github.com/gaddlyfr/Nova/releases/latest)** — pobierz `Nova-<wersja>-win-x64.zip`, rozpakuj i uruchom `Nova.exe` (działa od razu, bez instalowania .NET).
 
 Plik nie jest podpisany certyfikatem, więc przy pierwszym uruchomieniu Windows SmartScreen może pokazać ostrzeżenie: **Więcej informacji → Uruchom mimo to**.
 
@@ -25,6 +29,7 @@ Plik nie jest podpisany certyfikatem, więc przy pierwszym uruchomieniu Windows 
 | `okna`, albo po prostu nazwa okna | Przełączanie między otwartymi oknami |
 | `notatka kupić mleko` · `notatki` | Szybkie notatki — zapis i lista (Enter kopiuje) |
 | `przypomnij 15m wyjmij pranie`, `przypomnij 18:30 trening`, `timer 5m` | Przypomnienia i minutnik — powiadomienie przy ikonie w zasobniku; `przypomnienia` pokazuje listę |
+| Twoje słowa, np. `szkola`, `wiki kot` | Własne skróty (Ustawienia → Skróty): strona, plik, folder, program albo `> polecenie`; `{q}` wstawia tekst wpisany po słowie |
 | `> ipconfig` | Uruchamia polecenie w wierszu poleceń |
 | `g …`, `yt …`, `gh …`, `w …`, `tl …`, `mapa …` | Szukaj w Google / YouTube / GitHub / Wikipedii / Tłumaczu / Mapach |
 | `github.com` | Otwiera stronę |
@@ -42,8 +47,9 @@ Wpisz `settings` (albo prawy klik na ikonie w zasobniku → **Ustawienia…**):
 
 - **Wygląd** — 10 motywów: Fiolet, Ocean, Turkus, Mięta, Bursztyn, Rubin, Róż, Grafit, Jasny i Akcent Windows (kolor z ustawień systemu). Zmienia się od razu, także ikona w zasobniku
 - **Przypięte** — wyniki zawsze na górze pustego paska i wygrywające w wyszukiwaniu; kolejność ustawiasz strzałkami
+- **Skróty** — własne słowa: `szkola` → strona Librusa, `proj` → folder z projektami, `wiki` → `https://pl.wikipedia.org/wiki/{q}`, `ip` → `> ipconfig`
 - **Wyjątki** — ukryte wyniki, ukrywanie po słowach (np. `help`, `setup`) i foldery wykluczone z wyszukiwania plików
-- **Ogólne** — skrót (Alt / Ctrl+Alt / Ctrl / Shift+Alt + Spacja), co pokazywać (pliki, kalkulator, waluty, jednostki, okna, ostatnie, Google), historia schowka, sprawdzanie aktualizacji, uruchamianie z Windows, czyszczenie historii
+- **Ogólne** — skrót (Alt / Ctrl+Alt / Ctrl / Shift+Alt + Spacja), co pokazywać (pliki, kalkulator, waluty, jednostki, okna, ostatnie, Google, ścieżka pod nazwą aplikacji), historia schowka, sprawdzanie aktualizacji, uruchamianie z Windows, czyszczenie historii
 
 ## Prywatność
 

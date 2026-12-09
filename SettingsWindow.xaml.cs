@@ -34,6 +34,7 @@ public partial class SettingsWindow : Window
         PinCandidates.ItemsSource = _pinCandidates;
         HideCandidates.ItemsSource = _hideCandidates;
         WordsList.ItemsSource = _words;
+        ShortcutsList.ItemsSource = _shortcuts;
         FoldersList.ItemsSource = _folders;
 
         var version = typeof(App).Assembly.GetName().Version;
@@ -73,6 +74,7 @@ public partial class SettingsWindow : Window
         PageLook.Visibility = nav == NavLook ? Visibility.Visible : Visibility.Collapsed;
         PagePinned.Visibility = nav == NavPinned ? Visibility.Visible : Visibility.Collapsed;
         PageHidden.Visibility = nav == NavHidden ? Visibility.Visible : Visibility.Collapsed;
+        PageShortcuts.Visibility = nav == NavShortcuts ? Visibility.Visible : Visibility.Collapsed;
         PageGeneral.Visibility = nav == NavGeneral ? Visibility.Visible : Visibility.Collapsed;
         PageTitle.Text = (string)nav.Content;
         Scroller.ScrollToTop();
@@ -150,6 +152,8 @@ public partial class SettingsWindow : Window
         Fill(_hidden, s.Hidden.Select(_engine.Describe));
         Fill(_words, s.ExcludedWords);
         Fill(_folders, s.ExcludedFolders);
+        Fill(_shortcuts, s.Shortcuts.OrderBy(x => x.Keyword, StringComparer.CurrentCultureIgnoreCase));
+        ShortcutsEmpty.Visibility = _shortcuts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         PinnedEmpty.Visibility = _pinned.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         HiddenEmpty.Visibility = _hidden.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateCandidates(PinSearch.Text, _pinCandidates);
@@ -261,6 +265,84 @@ public partial class SettingsWindow : Window
         var list = owner == FoldersList ? Settings.Current.ExcludedFolders : Settings.Current.ExcludedWords;
         list.Remove(value);
         Settings.Save();
+    }
+
+    // ------------------------------------------------------------- shortcuts
+
+    private readonly ObservableCollection<Shortcut> _shortcuts = [];
+    private Shortcut? _editing;
+
+    private void OnShortcutKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        OnSaveShortcut(sender, e);
+        e.Handled = true;
+    }
+
+    private void OnSaveShortcut(object sender, RoutedEventArgs e)
+    {
+        var keyword = CutKeyword.Text.Trim().ToLowerInvariant();
+        var target = CutTarget.Text.Trim();
+        var name = CutName.Text.Trim();
+        string? error = keyword.Length == 0 ? "Wpisz słowo, np. szkola."
+            : keyword.Contains(' ') ? "Słowo nie może mieć spacji."
+            : target.Length == 0 ? "Wpisz adres, plik, folder albo > polecenie."
+            : Settings.Current.Shortcuts.Any(s => s != _editing && Text.Norm(s.Keyword) == Text.Norm(keyword)) ? $"Skrót „{keyword}” już istnieje."
+            : null;
+        CutError.Text = error ?? "";
+        CutError.Visibility = error == null ? Visibility.Collapsed : Visibility.Visible;
+        if (error != null) return;
+
+        // "www.x.pl" / "x.pl" → https://
+        if (!target.StartsWith('>') && !target.Contains("://") && !target.Contains(':') && !target.StartsWith("\\\\")
+            && target.Contains('.') && !target.Contains(' ') && !File.Exists(target))
+            target = "https://" + target;
+
+        if (_editing != null) Settings.Current.Shortcuts.Remove(_editing);
+        Settings.Current.Shortcuts.Add(new Shortcut { Keyword = keyword, Target = target, Name = name });
+        ResetShortcutForm();
+        Settings.Save();
+    }
+
+    private void OnEditShortcut(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not Shortcut s) return;
+        _editing = s;
+        CutKeyword.Text = s.Keyword;
+        CutName.Text = s.Name;
+        CutTarget.Text = s.Target;
+        ShortcutFormTitle.Text = $"Edytuj skrót „{s.Keyword}”";
+        CutSave.Content = "Zapisz";
+        CutCancel.Visibility = Visibility.Visible;
+        CutKeyword.Focus();
+    }
+
+    private void OnCancelShortcut(object sender, RoutedEventArgs e) => ResetShortcutForm();
+
+    private void ResetShortcutForm()
+    {
+        _editing = null;
+        CutKeyword.Clear();
+        CutName.Clear();
+        CutTarget.Clear();
+        CutError.Visibility = Visibility.Collapsed;
+        ShortcutFormTitle.Text = "Nowy skrót";
+        CutSave.Content = "Dodaj";
+        CutCancel.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnRemoveShortcut(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not Shortcut s) return;
+        Settings.Current.Shortcuts.Remove(s);
+        if (_editing == s) ResetShortcutForm();
+        Settings.Save();
+    }
+
+    private void OnBrowseShortcut(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Plik albo program dla skrótu" };
+        if (dialog.ShowDialog(this) == true) CutTarget.Text = dialog.FileName;
     }
 
     private static T? FindParent<T>(DependencyObject? d) where T : DependencyObject

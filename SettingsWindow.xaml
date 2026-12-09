@@ -332,6 +332,30 @@
             </Border>
         </DataTemplate>
 
+        <DataTemplate x:Key="ShortcutRow">
+            <Border Padding="12,6,6,6" CornerRadius="8" Background="{DynamicResource Nova.Card}" Margin="0,0,0,4">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border CornerRadius="6" Background="{DynamicResource Nova.GlyphBg}" Padding="8,2" VerticalAlignment="Center" MinWidth="64">
+                        <TextBlock Text="{Binding Keyword}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Nova.AccentText}"
+                                   HorizontalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding DisplayName}" FontSize="13" Foreground="{DynamicResource Nova.Text}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Target}" FontSize="11.5" Foreground="{DynamicResource Nova.TextFaint}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                        <Button Style="{StaticResource IconButton}" Content="&#xE70F;" ToolTip="Edytuj" Click="OnEditShortcut" />
+                        <Button Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="Usuń" Click="OnRemoveShortcut" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
         <!-- theme card -->
         <DataTemplate x:Key="ThemeCard">
             <RadioButton GroupName="Theme" IsChecked="{Binding IsSelected, Mode=OneTime}" Checked="OnThemeChecked" FocusVisualStyle="{x:Null}"
@@ -409,6 +433,7 @@
                         <RadioButton x:Name="NavLook" Style="{StaticResource NavItem}" Tag="&#xE790;" Content="Wygląd"
                                      IsChecked="True" Checked="OnNav" />
                         <RadioButton x:Name="NavPinned" Style="{StaticResource NavItem}" Tag="&#xE718;" Content="Przypięte" Checked="OnNav" />
+                        <RadioButton x:Name="NavShortcuts" Style="{StaticResource NavItem}" Tag="&#xE71B;" Content="Skróty" Checked="OnNav" />
                         <RadioButton x:Name="NavHidden" Style="{StaticResource NavItem}" Tag="&#xED1A;" Content="Wyjątki" Checked="OnNav" />
                         <RadioButton x:Name="NavGeneral" Style="{StaticResource NavItem}" Tag="&#xE713;" Content="Ogólne" Checked="OnNav" />
                     </StackPanel>
@@ -454,6 +479,46 @@
                             <TextBox x:Name="PinSearch" Style="{StaticResource Field}" Tag="Szukaj aplikacji lub polecenia…"
                                      TextChanged="OnPinSearchChanged" />
                             <ItemsControl x:Name="PinCandidates" ItemTemplate="{StaticResource CandidateRow}" Tag="pin" Margin="0,6,0,0" />
+                        </StackPanel>
+
+                        <!-- Skróty -->
+                        <StackPanel x:Name="PageShortcuts" Visibility="Collapsed">
+                            <TextBlock Style="{StaticResource Desc}"
+                                       Text="Twoje słowa w launcherze. Wpisujesz słowo → Nova otwiera stronę, plik, folder albo program, albo uruchamia polecenie." />
+                            <ItemsControl x:Name="ShortcutsList" ItemTemplate="{StaticResource ShortcutRow}" />
+                            <TextBlock x:Name="ShortcutsEmpty" Style="{StaticResource Empty}" Text="Nie masz jeszcze skrótów." />
+
+                            <TextBlock x:Name="ShortcutFormTitle" Style="{StaticResource H2}" Text="Nowy skrót" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="160" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="CutKeyword" Style="{StaticResource Field}" Tag="Słowo, np. szkola" />
+                                <TextBox x:Name="CutName" Grid.Column="1" Style="{StaticResource Field}" Tag="Nazwa (opcjonalnie), np. Librus" Margin="8,0,0,0" />
+                            </Grid>
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="CutTarget" Style="{StaticResource Field}" Tag="Adres, plik, folder albo &gt; polecenie" KeyDown="OnShortcutKeyDown" />
+                                <Button Grid.Column="1" Style="{StaticResource Pill}" Content="Plik…" Margin="8,0,0,0" Click="OnBrowseShortcut" />
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <Button x:Name="CutSave" Style="{StaticResource Pill}" Content="Dodaj" Click="OnSaveShortcut" />
+                                <Button x:Name="CutCancel" Style="{StaticResource Pill}" Content="Anuluj" Margin="8,0,0,0" Click="OnCancelShortcut" Visibility="Collapsed" />
+                            </StackPanel>
+                            <TextBlock x:Name="CutError" Style="{StaticResource Desc}" Foreground="{DynamicResource Nova.AccentText}" Visibility="Collapsed" Margin="0,8,0,0" />
+
+                            <TextBlock Style="{StaticResource H2}" Text="Przykłady" />
+                            <TextBlock Style="{StaticResource Desc}" TextWrapping="Wrap" LineHeight="20">
+                                <Run Text="szkola" FontWeight="SemiBold" /><Run Text="  →  https://synergia.librus.pl" /><LineBreak />
+                                <Run Text="proj" FontWeight="SemiBold" /><Run Text="  →  C:\Users\…\RiderProjects (folder)" /><LineBreak />
+                                <Run Text="wiki" FontWeight="SemiBold" /><Run Text="  →  https://pl.wikipedia.org/wiki/{q}   — wpisz: wiki kot" /><LineBreak />
+                                <Run Text="ip" FontWeight="SemiBold" /><Run Text="  →  &gt; ipconfig   — polecenie w terminalu" /><LineBreak />
+                                <Run Text="{}{q} = tekst wpisany po słowie. Program z parametrami: &quot;C:\ścieżka\app.exe&quot; --opcja" />
+                            </TextBlock>
                         </StackPanel>
 
                         <!-- Wyjątki -->

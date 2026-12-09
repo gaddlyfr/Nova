@@ -50,7 +50,7 @@ public sealed class ResultItem : INotifyPropertyChanged
     public Visibility PinVisibility => Pinned ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>Only apps, commands and files can be pinned or hidden (not calculator results etc.).</summary>
-    public bool CanPin => TrackUsage && (Id.StartsWith("app:") || Id.StartsWith("sys:") || Id.StartsWith("file:"));
+    public bool CanPin => TrackUsage && (Id.StartsWith("app:") || Id.StartsWith("sys:") || Id.StartsWith("file:") || Id.StartsWith("cut:"));
 
     private string _subtitle = "";
     private string _originalSubtitle = "";
