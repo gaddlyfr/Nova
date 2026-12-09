@@ -39,6 +39,14 @@ public sealed class Settings
     public bool ShowCurrency { get; set; } = true;
     public bool ShowRecent { get; set; } = true;
     public bool ShowWebFallback { get; set; } = true;
+    public bool ShowUnits { get; set; } = true;
+    public bool ShowWindows { get; set; } = true;
+
+    /// <summary>Remember copied text (in memory only) for "schowek".</summary>
+    public bool ClipboardHistory { get; set; } = true;
+
+    /// <summary>Ask GitHub Releases for a newer version (at start and twice a day).</summary>
+    public bool CheckUpdates { get; set; } = true;
 
     public static void Load()
     {

@@ -21,6 +21,22 @@ public sealed class ResultItem : INotifyPropertyChanged
     public string? IconSource { get; init; }
     public bool IconOnly { get; init; } = true;
 
+    /// <summary>File / folder / program path — enables path actions (Tab).</summary>
+    public string? Path { get; init; }
+
+    /// <summary>Text for the "Kopiuj" action (calculator, currency, clipboard, notes…).</summary>
+    public string? CopyText { get; init; }
+
+    /// <summary>Color emoji shown instead of the icon.</summary>
+    public string Emoji { get; init; } = "";
+    public Visibility EmojiVisibility => Emoji.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Window handle for open-window results.</summary>
+    public IntPtr Hwnd { get; init; }
+
+    /// <summary>Action rows: run without closing the launcher, then go back to the results.</summary>
+    public bool KeepOpen { get; init; }
+
     /// <summary>Ctrl+Enter action (e.g. show in folder).</summary>
     public Action? OpenLocation { get; init; }
 
@@ -58,7 +74,7 @@ public sealed class ResultItem : INotifyPropertyChanged
         }
     }
 
-    public Visibility GlyphVisibility => _icon == null ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility GlyphVisibility => _icon == null && Emoji.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public bool Armed { get; private set; }
 

@@ -1,4 +1,6 @@
 using System.Drawing.Drawing2D;
+using System.IO;
+using System.Media;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
@@ -49,9 +51,13 @@ public partial class App : Application
         _engine.ReloadRequested += () => _ = _engine.ReloadAppsAsync();
         _engine.QuitRequested += Quit;
         _engine.SettingsRequested += OpenSettings;
+        _engine.UpdateCheckRequested += () => _ = CheckUpdatesAsync(manual: true);
 
         _window = new MainWindow(_engine);
         HookHotkey(_window.Handle);
+        Paster.Owner = _window.Handle;
+        if (!Native.AddClipboardFormatListener(_window.Handle)) Log.Write("Clipboard listener failed");
+        Settings.Changed += () => { if (!Settings.Current.ClipboardHistory) ClipboardHistory.Clear(); };
         CreateTray();
         ApplyHotkey(Settings.Current.Hotkey);
         Themes.Applied += () => { if (_tray != null) _tray.Icon = CreateIcon(); };
@@ -64,6 +70,26 @@ public partial class App : Application
         var timer = new DispatcherTimer { Interval = TimeSpan.FromHours(6) };
         timer.Tick += (_, _) => _ = fx.RefreshAsync();
         timer.Start();
+
+        // Reminders: check every 5 s; ones missed while Nova was off fire right away.
+        Notes.Load();
+        Reminders.Load();
+        Reminders.Fired += OnReminder;
+        var remindTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        remindTimer.Tick += (_, _) => Reminders.Tick();
+        remindTimer.Start();
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => Reminders.Tick(startup: true));
+
+        // Updates: shortly after start, then every 12 hours.
+        var updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+        updateTimer.Tick += (_, _) =>
+        {
+            updateTimer.Interval = TimeSpan.FromHours(12);
+            if (Settings.Current.CheckUpdates) _ = CheckUpdatesAsync(manual: false);
+        };
+        updateTimer.Start();
+
+        WatchStartMenu();
 
         int qi = Array.IndexOf(e.Args, "--query");
         if (qi >= 0 && qi + 1 < e.Args.Length)
@@ -137,6 +163,10 @@ public partial class App : Application
                 _window?.Toggle();
                 handled = true;
             }
+            else if (msg == Native.WM_CLIPBOARDUPDATE)
+            {
+                ClipboardHistory.OnClipboardChanged(h);
+            }
             return IntPtr.Zero;
         });
     }
@@ -160,6 +190,7 @@ public partial class App : Application
         menu.Items.Add($"Otwórz ({_hotkeyLabel})", null, (_, _) => _window?.ShowLauncher());
         menu.Items.Add("Ustawienia…", null, (_, _) => OpenSettings());
         menu.Items.Add("Odśwież listę aplikacji", null, (_, _) => _ = _engine?.ReloadAppsAsync());
+        menu.Items.Add("Sprawdź aktualizacje", null, (_, _) => _ = CheckUpdatesAsync(manual: true));
 
         var autostartItem = new Forms.ToolStripMenuItem("Uruchamiaj z Windows");
         autostartItem.Click += (_, _) =>
@@ -187,6 +218,99 @@ public partial class App : Application
         {
             if (args.Button == Forms.MouseButtons.Left) _window?.Toggle();
         };
+        _tray.BalloonTipClicked += (_, _) =>
+        {
+            var action = _balloonAction;
+            _balloonAction = null;
+            try { action?.Invoke(); } catch (Exception ex) { Log.Write("Balloon action failed: " + ex.Message); }
+        };
+    }
+
+    private Action? _balloonAction;
+
+    private void Notify(string title, string text, Action? onClick = null)
+    {
+        if (_tray == null) return;
+        _balloonAction = onClick;
+        _tray.ShowBalloonTip(8000, title, text, Forms.ToolTipIcon.None);
+    }
+
+    // --------------------------------------------------------------- reminders
+
+    private void OnReminder(Reminder r, bool late)
+    {
+        SystemSounds.Exclamation.Play();
+        Notify(late ? "Przypomnienie (spóźnione)" : "Przypomnienie", r.Text);
+        Log.Write("Reminder fired" + (late ? " late" : ""));
+    }
+
+    // ----------------------------------------------------------------- updates
+
+    private string? _notifiedVersion;
+
+    private async Task CheckUpdatesAsync(bool manual)
+    {
+        bool ok = await Updates.CheckAsync();
+        if (Updates.Available is { } v)
+        {
+            if (manual || _notifiedVersion != v)
+            {
+                _notifiedVersion = v;
+                Notify($"Dostępna Nova {v}", $"Masz wersję {Updates.CurrentLabel}. Kliknij, aby otworzyć stronę wydania.",
+                    () => SearchEngine.ShellOpen(Updates.AvailableUrl));
+            }
+        }
+        else if (manual)
+        {
+            Notify("Nova", ok ? $"Masz najnowszą wersję ({Updates.CurrentLabel})." : "Nie udało się sprawdzić aktualizacji (brak internetu?).");
+        }
+    }
+
+    // ------------------------------------------------------------- start menu
+
+    private readonly List<FileSystemWatcher> _watchers = [];
+    private DispatcherTimer? _reindexDebounce;
+
+    /// <summary>New or removed shortcuts in the Start menu → re-read the app list a few seconds later.</summary>
+    private void WatchStartMenu()
+    {
+        var debounce = _reindexDebounce = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        debounce.Tick += (_, _) =>
+        {
+            debounce.Stop();
+            _ = _engine?.ReloadAppsAsync();
+        };
+
+        foreach (var root in new[]
+                 {
+                     Environment.GetFolderPath(Environment.SpecialFolder.StartMenu),
+                     Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu),
+                 })
+        {
+            if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
+            try
+            {
+                var w = new FileSystemWatcher(root)
+                {
+                    IncludeSubdirectories = true,
+                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName,
+                };
+                void Changed() => Dispatcher.BeginInvoke(() =>
+                {
+                    debounce.Stop();
+                    debounce.Start();
+                });
+                w.Created += (_, _) => Changed();
+                w.Deleted += (_, _) => Changed();
+                w.Renamed += (_, _) => Changed();
+                w.EnableRaisingEvents = true;
+                _watchers.Add(w);
+            }
+            catch (Exception ex)
+            {
+                Log.Write("Start menu watcher failed: " + ex.Message);
+            }
+        }
     }
 
     // ---------------------------------------------------------------- settings
@@ -247,7 +371,12 @@ public partial class App : Application
 
     private void Quit()
     {
-        if (_window != null) Native.UnregisterHotKey(_window.Handle, HotkeyId);
+        if (_window != null)
+        {
+            Native.UnregisterHotKey(_window.Handle, HotkeyId);
+            Native.RemoveClipboardFormatListener(_window.Handle);
+        }
+        foreach (var w in _watchers) w.Dispose();
         if (_tray != null)
         {
             _tray.Visible = false;

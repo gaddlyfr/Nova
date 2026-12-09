@@ -315,6 +315,10 @@ public partial class SettingsWindow : Window
         ShowFxBox.IsChecked = s.ShowCurrency;
         ShowRecentBox.IsChecked = s.ShowRecent;
         ShowWebBox.IsChecked = s.ShowWebFallback;
+        ShowUnitsBox.IsChecked = s.ShowUnits;
+        ShowWindowsBox.IsChecked = s.ShowWindows;
+        ClipboardBox.IsChecked = s.ClipboardHistory;
+        UpdatesBox.IsChecked = s.CheckUpdates;
         try { AutostartBox.IsChecked = Autostart.IsEnabled; } catch { /* ignore */ }
     }
 
@@ -326,6 +330,11 @@ public partial class SettingsWindow : Window
         s.ShowCurrency = ShowFxBox.IsChecked == true;
         s.ShowRecent = ShowRecentBox.IsChecked == true;
         s.ShowWebFallback = ShowWebBox.IsChecked == true;
+        s.ShowUnits = ShowUnitsBox.IsChecked == true;
+        s.ShowWindows = ShowWindowsBox.IsChecked == true;
+        s.ClipboardHistory = ClipboardBox.IsChecked == true;
+        if (!s.ClipboardHistory) ClipboardHistory.Clear();
+        s.CheckUpdates = UpdatesBox.IsChecked == true;
         Settings.Save();
     }
 

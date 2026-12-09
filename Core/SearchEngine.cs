@@ -15,6 +15,13 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
     public event Action? QuitRequested;
     public event Action? AppsLoaded;
     public event Action? SettingsRequested;
+    public event Action? UpdateCheckRequested;
+
+    /// <summary>Asks the window to replace the query (e.g. "Historia schowka" → "schowek ").</summary>
+    public event Action<string>? QueryRequested;
+
+    private DateTime _lastIndexed = DateTime.MinValue;
+    private bool _indexing;
 
     private List<AppEntry> _apps = [];
     private Dictionary<string, AppEntry> _appsByPath = new(StringComparer.OrdinalIgnoreCase);
@@ -22,8 +29,17 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
 
     private const int MaxMatches = 8;
 
+    /// <summary>Re-reads the Start menu when the list is older than the given age (new / removed programs).</summary>
+    public void RefreshAppsIfStale(TimeSpan maxAge)
+    {
+        if (!_indexing && DateTime.Now - _lastIndexed > maxAge) _ = ReloadAppsAsync();
+    }
+
     public async Task ReloadAppsAsync()
     {
+        if (_indexing) return;
+        _indexing = true;
+        _lastIndexed = DateTime.Now;
         try
         {
             var apps = await AppIndex.LoadAsync();
@@ -36,6 +52,10 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
         catch (Exception ex)
         {
             Log.Write("App index failed: " + ex); // keep previous list
+        }
+        finally
+        {
+            _indexing = false;
         }
     }
 
@@ -58,6 +78,9 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
             return list;
         }
 
+        var special = SpecialQuery(q);
+        if (special != null) return special;
+
         var web = WebPrefixItem(q);
         if (web != null) list.Add(web);
 
@@ -65,6 +88,8 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
 
         var currency = settings.ShowCurrency ? CurrencyItem(q) : null;
         if (currency != null) list.Add(currency);
+
+        if (settings.ShowUnits && Units.TryConvert(q, out var conv) && conv != null) list.Add(UnitItem(conv));
 
         if (LooksLikeUrl(q)) list.Add(UrlItem(q));
 
@@ -105,6 +130,19 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
                 var c = cmd;
                 bool pin = pinned?.Contains(c.Id) == true;
                 matches.Add((s + c.Bonus + Usage.Boost(c.Id) + (pin ? 500 : 0), c.Title, () => Mark(CommandItem(c), pin)));
+            }
+        }
+
+        if (settings is { ShowWindows: true })
+        {
+            foreach (var w in _windows)
+            {
+                int s = Text.Score(nq, w.NormText);
+                if (s > 0)
+                {
+                    var win = w;
+                    matches.Add((s - 60, w.Title, () => WindowItem(win)));
+                }
             }
         }
 
@@ -150,6 +188,7 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
     {
         var settings = Settings.Current;
         var list = new List<ResultItem>();
+        if (Updates.Available is { } newer) list.Add(UpdateItem(newer));
         foreach (var p in settings.Pinned)
         {
             var item = FromId(p.Id);
@@ -209,6 +248,7 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
             Kind = "Aplikacja",
             Glyph = "",
             IconSource = @"shell:AppsFolder\" + a.Path,
+            Path = isPath ? a.Path : null,
             Execute = () => ShellOpen("explorer.exe", $"shell:AppsFolder\\{a.Path}"),
             OpenLocation = isPath && File.Exists(a.Path) ? () => RevealInExplorer(a.Path) : null,
         };
@@ -229,6 +269,7 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
             Glyph = dir ? "" : "",
             IconSource = path,
             IconOnly = false,
+            Path = path,
             Execute = () => ShellOpen(path),
             OpenLocation = () => RevealInExplorer(path),
         };
@@ -244,6 +285,7 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
             Title = "= " + shown,
             Subtitle = "Enter kopiuje wynik do schowka",
             Kind = "Kalkulator",
+            CopyText = copy,
             Glyph = "",
             TrackUsage = false,
             Execute = () => CopyToClipboard(copy),
@@ -282,6 +324,7 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
             Title = $"{amount.ToString("#,0.##", culture)} {from} = {result.ToString("#,0.00", culture)} {to}",
             Subtitle = $"Kurs średni NBP z {Fx.Date} · Enter kopiuje",
             Kind = "Waluty",
+            CopyText = copy,
             Glyph = "",
             TrackUsage = false,
             Execute = () => CopyToClipboard(copy),
@@ -380,7 +423,7 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
     // --------------------------------------------------------------- commands
 
     private sealed record Command(string Id, string Title, string Subtitle, string Glyph, string[] Keywords, Action Run,
-        bool Confirm = false, int Bonus = 0);
+        bool Confirm = false, int Bonus = 0, string? Fill = null);
 
     private Command[]? _commands;
     private Command[] Commands => _commands ??= BuildCommands();
@@ -389,6 +432,11 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
     {
         Command C(string id, string title, string sub, string glyph, string kw, Action run, bool confirm = false, int bonus = 0) =>
             new(id, title, sub, glyph, kw.Split('|').Append(title).Select(Text.Norm).ToArray(), run, confirm, bonus);
+
+        // Opens a "mode" by filling the search box (keeps the launcher open).
+        Command F(string id, string title, string sub, string glyph, string kw, string fill) =>
+            new(id, title, sub, glyph, kw.Split('|').Append(title).Select(Text.Norm).ToArray(),
+                () => QueryRequested?.Invoke(fill), Bonus: 100, Fill: fill);
 
         return
         [
@@ -419,6 +467,15 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
                 () => ShellOpen("ms-settings:sound")),
             C("sys:wl-reload", "Nova: odśwież listę aplikacji", "", "", "odswiez|reload|reindex",
                 () => ReloadRequested?.Invoke()),
+            F("sys:clip", "Historia schowka", "Ostatnio skopiowane teksty · wpisz: schowek", "",
+                "schowek|clip|clipboard|historia schowka|wklej|paste", "schowek "),
+            F("sys:emoji", "Emoji i symbole", "Wpisz dwukropek, np. :serce, :ok, :strzalka", "", "emoji|emotki|symbole|symbol|znaki", ":"),
+            F("sys:windows", "Przełącz okno", "Otwarte okna · wpisz: okna", "", "okna|okno|przelacz|switch|windows|alt tab", "okna "),
+            F("sys:notes", "Notatki", "notatka <tekst> zapisuje · notatki — lista", "", "notatki|notatka|notes|note", "notatki "),
+            F("sys:reminders", "Przypomnienia", "przypomnij 15m wyjmij pranie · timer 5m", "",
+                "przypomnienia|przypomnij|remind|reminders|timer|minutnik|alarm", "przypomnij "),
+            C("sys:update", "Nova: sprawdź aktualizacje", $"Wersja {Updates.CurrentLabel}", "", "aktualizacje|aktualizacja|update|wersja|version",
+                () => UpdateCheckRequested?.Invoke()),
             C("sys:wl-quit", "Nova: zakończ", "Zamyka launcher", "", "zakoncz|quit|exit Nova",
                 () => QuitRequested?.Invoke()),
         ];
@@ -432,6 +489,7 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
         Kind = "System",
         Glyph = c.Glyph,
         RequiresConfirm = c.Confirm,
+        KeepOpen = c.Fill != null,
         Execute = c.Run,
     };
 
@@ -443,12 +501,5 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
     public static void RevealInExplorer(string path) =>
         Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
 
-    private static void CopyToClipboard(string text)
-    {
-        for (int i = 0; i < 5; i++)
-        {
-            try { Clipboard.SetText(text); return; }
-            catch { Thread.Sleep(30); } // clipboard can be briefly locked by another app
-        }
-    }
+    private static void CopyToClipboard(string text) => Paster.Copy(text);
 }

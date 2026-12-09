@@ -529,7 +529,32 @@
                                 </StackPanel>
                             </CheckBox>
 
+                            <CheckBox x:Name="ShowUnitsBox" Style="{StaticResource Switch}" Click="OnToggle">
+                                <StackPanel>
+                                    <TextBlock Text="Przelicznik jednostek" FontSize="13.5" />
+                                    <TextBlock Text="5 km na mile, 100 f na c, 2 gb na mb" FontSize="11.5" Foreground="{DynamicResource Nova.TextFaint}" />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox x:Name="ShowWindowsBox" Style="{StaticResource Switch}" Click="OnToggle">
+                                <StackPanel>
+                                    <TextBlock Text="Otwarte okna" FontSize="13.5" />
+                                    <TextBlock Text="Przełączanie między oknami po nazwie (też: okna)" FontSize="11.5" Foreground="{DynamicResource Nova.TextFaint}" />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox x:Name="ClipboardBox" Style="{StaticResource Switch}" Click="OnToggle">
+                                <StackPanel>
+                                    <TextBlock Text="Historia schowka" FontSize="13.5" />
+                                    <TextBlock Text="Ostatnie 50 skopiowanych tekstów — tylko w pamięci, nigdy na dysku" FontSize="11.5" Foreground="{DynamicResource Nova.TextFaint}" />
+                                </StackPanel>
+                            </CheckBox>
+
                             <TextBlock Style="{StaticResource H2}" Text="System" Margin="0,14,0,6" />
+                            <CheckBox x:Name="UpdatesBox" Style="{StaticResource Switch}" Click="OnToggle">
+                                <StackPanel>
+                                    <TextBlock Text="Sprawdzaj aktualizacje" FontSize="13.5" />
+                                    <TextBlock Text="Pyta GitHuba o nową wersję (przy starcie i co 12 h)" FontSize="11.5" Foreground="{DynamicResource Nova.TextFaint}" />
+                                </StackPanel>
+                            </CheckBox>
                             <CheckBox x:Name="AutostartBox" Style="{StaticResource Switch}" Click="OnAutostart">
                                 <StackPanel>
                                     <TextBlock Text="Uruchamiaj z Windows" FontSize="13.5" />

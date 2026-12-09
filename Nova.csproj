@@ -9,7 +9,11 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>Nova</AssemblyName>
-    <Version>0.2.0</Version>
+    <Version>1.0.0</Version>
+    <ApplicationIcon>Assets/nova.ico</ApplicationIcon>
+    <Product>Nova</Product>
+    <Description>Nova — launcher Alt+Spacja dla Windows</Description>
+    <Copyright>Copyright (c) 2026 Gaddly</Copyright>
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
   </PropertyGroup>
 

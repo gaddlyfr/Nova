@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Nova.Core;
 using Forms = System.Windows.Forms;
 
@@ -12,19 +13,36 @@ namespace Nova;
 
 public partial class MainWindow : Window
 {
+    private const string DefaultPlaceholder = "Aplikacje, pliki, 5 km na mile, :emoji, schowek…";
+    private const string DefaultHints = "Enter otwórz  ·  Tab akcje  ·  Ctrl+P przypnij  ·  Ctrl+H ukryj  ·  Esc";
+    private const string ActionHints = "Enter wykonaj  ·  Tab / Esc wróć";
+
     private readonly SearchEngine _engine;
     private readonly ObservableCollection<ResultItem> _results = [];
     private CancellationTokenSource? _fileCts;
     private ResultItem? _lastSelected;
+
+    // Action panel (Tab): the result whose actions are shown, and the query to restore afterwards.
+    private ResultItem? _actionTarget;
+    private List<ResultItem> _actions = [];
+    private string _savedQuery = "";
+    private bool _switchingMode;
 
     public MainWindow(SearchEngine engine)
     {
         InitializeComponent();
         _engine = engine;
         ResultsList.ItemsSource = _results;
+        Placeholder.Text = DefaultPlaceholder;
+        HintsText.Text = DefaultHints;
         Deactivated += (_, _) => HideLauncher();
-        _engine.AppsLoaded += () => { if (IsVisible) Refresh(); };
-        Settings.Changed += () => { if (IsVisible) Refresh(); };
+        _engine.AppsLoaded += () => { if (IsVisible && _actionTarget == null) Refresh(); };
+        Settings.Changed += () => { if (IsVisible && _actionTarget == null) Refresh(); };
+        _engine.QueryRequested += q =>
+        {
+            SearchBox.Text = q;
+            SearchBox.CaretIndex = q.Length;
+        };
     }
 
     public IntPtr Handle => new WindowInteropHelper(this).EnsureHandle();
@@ -39,9 +57,15 @@ public partial class MainWindow : Window
 
     public void ShowLauncher()
     {
+        // Remember where to paste (clipboard history, emoji) before Nova takes the focus.
+        var fg = Native.GetForegroundWindow();
+        if (fg != Handle) Paster.Target = fg;
+        _engine.RefreshAppsIfStale(TimeSpan.FromMinutes(5));
+
         // A finished animation keeps holding Opacity=1, so it must be removed before resetting to 0 —
         // otherwise the window pops up fully visible with the previous frame and then fades in again (flicker).
         _hidePending = false;
+        ExitActions(restore: false);
         Root.BeginAnimation(OpacityProperty, null);
         Root.Opacity = 0;
 
@@ -57,6 +81,13 @@ public partial class MainWindow : Window
         Keyboard.Focus(SearchBox);
 
         Root.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(110)));
+
+        // Window list after the first frame — it reads process info and must not delay showing up.
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            _engine.SnapshotWindows();
+            if (IsVisible && SearchBox.Text.Length > 0 && _actionTarget == null) Refresh();
+        });
     }
 
     public void ShowWithQuery(string query)
@@ -76,6 +107,7 @@ public partial class MainWindow : Window
         // So first render an invisible, empty frame and only then hide the window.
         Root.BeginAnimation(OpacityProperty, null);
         Root.Opacity = 0;
+        ExitActions(restore: false);
         SearchBox.Clear();
         _hidePending = true;
 
@@ -108,12 +140,22 @@ public partial class MainWindow : Window
 
     // ----------------------------------------------------------------- search
 
-    private void OnTextChanged(object sender, TextChangedEventArgs e) => Refresh();
+    private void OnTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_switchingMode) return;
+        Refresh();
+    }
 
     private async void Refresh()
     {
         var query = SearchBox.Text;
         Placeholder.Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        if (_actionTarget != null)
+        {
+            ShowActions(query);
+            return;
+        }
 
         _results.Clear();
         foreach (var item in _engine.Query(query))
@@ -125,14 +167,16 @@ public partial class MainWindow : Window
         UpdateChrome(query);
 
         _fileCts?.Cancel();
-        if (!SearchEngine.ShouldSearchFiles(query)) return;
+        if (!SearchEngine.ShouldSearchFiles(query) || _results.Any(r => r.Id is "note-new" or "rem-new" || r.Id.StartsWith("clip:")
+                || r.Id.StartsWith("emoji:") || r.Id.StartsWith("rem:") || r.Id.StartsWith("note:") || r.Id == "info"))
+            return;
 
         var cts = _fileCts = new CancellationTokenSource();
         try
         {
             await Task.Delay(160, cts.Token);
             var files = await _engine.SearchFilesAsync(query, cts.Token);
-            if (cts.IsCancellationRequested || files.Count == 0) return;
+            if (cts.IsCancellationRequested || files.Count == 0 || _actionTarget != null) return;
 
             bool onlyFallbackSelected = ResultsList.SelectedItem is ResultItem { IsFallback: true };
             int insertAt = _results.Count;
@@ -158,10 +202,10 @@ public partial class MainWindow : Window
         Divider.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
 
         if (query.Length == 0)
-            StatusText.Text = !any ? $"Nova · {_engine.AppCount} aplikacji · wpisz „settings”, by zmienić motyw"
+            StatusText.Text = !any ? $"Nova {Updates.CurrentLabel} · {_engine.AppCount} aplikacji · wpisz „settings”, by zmienić motyw"
                 : _results.Any(r => r.Pinned) ? "Przypięte i ostatnio używane" : "Ostatnio używane";
         else
-            StatusText.Text = PluralResults(_results.Count(r => !r.IsFallback));
+            StatusText.Text = PluralResults(_results.Count(r => !r.IsFallback && r.Id != "info"));
     }
 
     private static string PluralResults(int n)
@@ -184,6 +228,61 @@ public partial class MainWindow : Window
     {
         _lastSelected?.Disarm();
         _lastSelected = ResultsList.SelectedItem as ResultItem;
+    }
+
+    // ---------------------------------------------------------- action panel
+
+    private void EnterActions(ResultItem item)
+    {
+        var actions = _engine.ActionsFor(item);
+        if (actions.Count <= 1 && item.Id is "info") return;
+        _actionTarget = item;
+        _actions = actions;
+        _savedQuery = SearchBox.Text;
+        _fileCts?.Cancel();
+        SetQuerySilently("");
+        Placeholder.Text = $"Akcje: {item.Title}";
+        HintsText.Text = ActionHints;
+        ShowActions("");
+    }
+
+    private void ShowActions(string filter)
+    {
+        var nf = Text.Norm(filter.Trim());
+        _results.Clear();
+        foreach (var a in _actions)
+            if (nf.Length == 0 || Text.Score(nf, Text.Norm(a.Title)) > 0)
+                _results.Add(a);
+        SelectIndex(0);
+        ResultsList.Visibility = _results.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        Divider.Visibility = ResultsList.Visibility;
+        StatusText.Text = _actionTarget is { } t ? $"{t.Kind}: {t.Title}" : "";
+    }
+
+    /// <summary>Leaves the action panel; restore = put back the previous query and results.</summary>
+    private void ExitActions(bool restore)
+    {
+        if (_actionTarget == null) return;
+        var target = _actionTarget;
+        _actionTarget = null;
+        _actions = [];
+        Placeholder.Text = DefaultPlaceholder;
+        HintsText.Text = DefaultHints;
+        if (!restore) return;
+
+        SetQuerySilently(_savedQuery);
+        SearchBox.CaretIndex = _savedQuery.Length;
+        Refresh();
+        int i = _results.ToList().FindIndex(r => r.Id == target.Id);
+        if (i >= 0) SelectIndex(i);
+    }
+
+    private void SetQuerySilently(string text)
+    {
+        _switchingMode = true;
+        SearchBox.Text = text;
+        _switchingMode = false;
+        Placeholder.Visibility = text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // --------------------------------------------------------------- keyboard
@@ -209,17 +308,24 @@ public partial class MainWindow : Window
                 SelectIndex(ResultsList.SelectedIndex - 5);
                 e.Handled = true;
                 break;
+            case Key.Tab:
+            case Key.K when ctrl:
+                if (_actionTarget != null) ExitActions(restore: true);
+                else if (ResultsList.SelectedItem is ResultItem forActions) EnterActions(forActions);
+                e.Handled = true;
+                break;
             case Key.Enter:
                 Run(ResultsList.SelectedItem as ResultItem, revealInFolder: ctrl);
                 e.Handled = true;
                 break;
             case Key.Escape:
-                if (SearchBox.Text.Length > 0) SearchBox.Clear();
+                if (_actionTarget != null) ExitActions(restore: true);
+                else if (SearchBox.Text.Length > 0) SearchBox.Clear();
                 else HideLauncher();
                 e.Handled = true;
                 break;
             case Key.P when ctrl:
-                if (ResultsList.SelectedItem is ResultItem { CanPin: true } toPin)
+                if (_actionTarget == null && ResultsList.SelectedItem is ResultItem { CanPin: true } toPin)
                 {
                     bool pinned = Settings.Current.TogglePin(toPin.Id, toPin.Title);
                     Refresh();
@@ -228,7 +334,7 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 break;
             case Key.H when ctrl:
-                if (ResultsList.SelectedItem is ResultItem { CanPin: true } toHide)
+                if (_actionTarget == null && ResultsList.SelectedItem is ResultItem { CanPin: true } toHide)
                 {
                     int index = ResultsList.SelectedIndex;
                     Settings.Current.Hide(toHide.Id, toHide.Title);
@@ -238,7 +344,7 @@ public partial class MainWindow : Window
                 }
                 e.Handled = true;
                 break;
-            case Key.Delete when ctrl && SearchBox.Text.Length == 0:
+            case Key.Delete when ctrl && SearchBox.Text.Length == 0 && _actionTarget == null:
                 // Ctrl+Delete on "recently used" removes the entry from history
                 if (ResultsList.SelectedItem is ResultItem r)
                 {
@@ -277,6 +383,15 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (item.KeepOpen)
+        {
+            // Mode switches ("Historia schowka") and panel actions (pin, delete…) keep the launcher open.
+            bool inActions = _actionTarget != null;
+            Try(item.Execute);
+            if (inActions) ExitActions(restore: true);
+            return;
+        }
+
         HideLauncher();
         if (Try(item.Execute) && item.TrackUsage)
             _engine.Usage.Bump(item.Id);
@@ -291,6 +406,8 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            // Cancelled UAC prompt ("Uruchom jako administrator") is not an error worth a dialog.
+            if (ex is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 }) return false;
             MessageBox.Show(ex.Message, "Nova", MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
