@@ -316,6 +316,7 @@ public partial class SettingsWindow : Window
         ShowRecentBox.IsChecked = s.ShowRecent;
         ShowWebBox.IsChecked = s.ShowWebFallback;
         ShowUnitsBox.IsChecked = s.ShowUnits;
+        ShowAppPathsBox.IsChecked = s.ShowAppPaths;
         ShowWindowsBox.IsChecked = s.ShowWindows;
         ClipboardBox.IsChecked = s.ClipboardHistory;
         UpdatesBox.IsChecked = s.CheckUpdates;
@@ -331,6 +332,7 @@ public partial class SettingsWindow : Window
         s.ShowRecent = ShowRecentBox.IsChecked == true;
         s.ShowWebFallback = ShowWebBox.IsChecked == true;
         s.ShowUnits = ShowUnitsBox.IsChecked == true;
+        s.ShowAppPaths = ShowAppPathsBox.IsChecked == true;
         s.ShowWindows = ShowWindowsBox.IsChecked == true;
         s.ClipboardHistory = ClipboardBox.IsChecked == true;
         if (!s.ClipboardHistory) ClipboardHistory.Clear();

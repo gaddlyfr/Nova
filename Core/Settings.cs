@@ -40,6 +40,9 @@ public sealed class Settings
     public bool ShowRecent { get; set; } = true;
     public bool ShowWebFallback { get; set; } = true;
     public bool ShowUnits { get; set; } = true;
+
+    /// <summary>Program path (or "Aplikacja ze Sklepu") under the app name in results.</summary>
+    public bool ShowAppPaths { get; set; } = true;
     public bool ShowWindows { get; set; } = true;
 
     /// <summary>Remember copied text (in memory only) for "schowek".</summary>

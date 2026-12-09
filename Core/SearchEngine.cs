@@ -244,7 +244,8 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
         {
             Id = AppId(a),
             Title = a.Name,
-            Subtitle = isPath ? a.Path : a.Path.Contains('!') ? "Aplikacja ze Sklepu Microsoft" : "",
+            Subtitle = !Settings.Current.ShowAppPaths ? ""
+                : isPath ? a.Path : a.Path.Contains('!') ? "Aplikacja ze Sklepu Microsoft" : "",
             Kind = "Aplikacja",
             Glyph = "",
             IconSource = @"shell:AppsFolder\" + a.Path,

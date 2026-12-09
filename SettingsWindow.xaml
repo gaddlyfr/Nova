@@ -504,6 +504,12 @@
                                     <TextBlock Text="Wyniki z indeksu Windows Search" FontSize="11.5" Foreground="{DynamicResource Nova.TextFaint}" />
                                 </StackPanel>
                             </CheckBox>
+                            <CheckBox x:Name="ShowAppPathsBox" Style="{StaticResource Switch}" Click="OnToggle">
+                                <StackPanel>
+                                    <TextBlock Text="Ścieżka pod nazwą aplikacji" FontSize="13.5" />
+                                    <TextBlock Text="Np. C:\Program Files\… albo „Aplikacja ze Sklepu Microsoft”" FontSize="11.5" Foreground="{DynamicResource Nova.TextFaint}" />
+                                </StackPanel>
+                            </CheckBox>
                             <CheckBox x:Name="ShowCalcBox" Style="{StaticResource Switch}" Click="OnToggle">
                                 <StackPanel>
                                     <TextBlock Text="Kalkulator" FontSize="13.5" />
