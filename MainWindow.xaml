@@ -28,10 +28,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#12FFFFFF" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Nova.Hover}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#3D8B5CF6" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Nova.Selection}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -45,29 +45,34 @@
                     <ColumnDefinition Width="42" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <Image Source="{Binding Icon}" Width="28" Height="28" HorizontalAlignment="Left"
                        RenderOptions.BitmapScalingMode="HighQuality" />
-                <Border Width="28" Height="28" CornerRadius="7" Background="#1CFFFFFF" HorizontalAlignment="Left"
+                <Border Width="28" Height="28" CornerRadius="7" Background="{DynamicResource Nova.GlyphBg}" HorizontalAlignment="Left"
                         Visibility="{Binding GlyphVisibility}">
                     <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="15"
-                               Foreground="#E6FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                               Foreground="{DynamicResource Nova.Glyph}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
 
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Title}" FontSize="15" Foreground="#F2FFFFFF" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="#80FFFFFF" Margin="0,1,0,0"
+                    <TextBlock Text="{Binding Title}" FontSize="15" Foreground="{DynamicResource Nova.Text}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource Nova.TextDim}" Margin="0,1,0,0"
                                TextTrimming="CharacterEllipsis" Visibility="{Binding SubtitleVisibility}" />
                 </StackPanel>
 
-                <TextBlock Grid.Column="2" Text="{Binding Kind}" FontSize="12" Foreground="#59FFFFFF"
-                           VerticalAlignment="Center" Margin="14,0,4,0" />
+                <TextBlock Grid.Column="2" Text="&#xE718;" FontFamily="{StaticResource IconFont}" FontSize="12"
+                           Foreground="{DynamicResource Nova.AccentText}" VerticalAlignment="Center" Margin="14,0,0,0"
+                           Visibility="{Binding PinVisibility}" ToolTip="Przypięte" />
+                <TextBlock Grid.Column="3" Text="{Binding Kind}" FontSize="12" Foreground="{DynamicResource Nova.TextFaint}"
+                           VerticalAlignment="Center" Margin="10,0,4,0" />
             </Grid>
         </DataTemplate>
     </Window.Resources>
 
-    <Border x:Name="Root" Margin="24" CornerRadius="14" Background="#F517141F" BorderBrush="#33A78BFA" BorderThickness="1">
+    <Border x:Name="Root" Margin="24" CornerRadius="14" Background="{DynamicResource Nova.Bg}"
+            BorderBrush="{DynamicResource Nova.Border}" BorderThickness="1">
         <Border.Effect>
             <DropShadowEffect BlurRadius="30" ShadowDepth="8" Direction="270" Opacity="0.5" Color="Black" />
         </Border.Effect>
@@ -86,18 +91,19 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="20" Foreground="#8CFFFFFF"
+                <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="20" Foreground="{DynamicResource Nova.Icon}"
                            VerticalAlignment="Center" Margin="0,0,14,0" />
-                <TextBlock x:Name="Placeholder" Grid.Column="1" FontSize="20" Foreground="#4DFFFFFF"
+                <TextBlock x:Name="Placeholder" Grid.Column="1" FontSize="20" Foreground="{DynamicResource Nova.Hint}"
                            VerticalAlignment="Center" IsHitTestVisible="False" Margin="2,0,0,0"
-                           Text="Aplikacje, pliki, 2+2*3, 100 usd, &gt; polecenie…" />
-                <TextBox x:Name="SearchBox" Grid.Column="1" FontSize="20" Foreground="White" CaretBrush="#C4B5FD"
+                           Text="Aplikacje, pliki, 2+2*3, 100 usd, settings…" />
+                <TextBox x:Name="SearchBox" Grid.Column="1" FontSize="20" Foreground="{DynamicResource Nova.Text}"
+                         CaretBrush="{DynamicResource Nova.AccentText}"
                          Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
-                         SelectionBrush="#A78BFA" FocusVisualStyle="{x:Null}"
+                         SelectionBrush="{DynamicResource Nova.Accent}" FocusVisualStyle="{x:Null}"
                          TextChanged="OnTextChanged" PreviewKeyDown="OnPreviewKeyDown" />
             </Grid>
 
-            <Border x:Name="Divider" Grid.Row="1" Height="1" Background="#1AFFFFFF" />
+            <Border x:Name="Divider" Grid.Row="1" Height="1" Background="{DynamicResource Nova.Divider}" />
 
             <ListBox x:Name="ResultsList" Grid.Row="2" Margin="8,6,8,6" MaxHeight="476"
                      Background="Transparent" BorderThickness="0" Focusable="False"
@@ -108,11 +114,11 @@
                      PreviewMouseLeftButtonUp="OnResultClicked"
                      SelectionChanged="OnSelectionChanged" />
 
-            <Border Grid.Row="3" Background="#0AFFFFFF" CornerRadius="0,0,14,14" Padding="20,8">
+            <Border Grid.Row="3" Background="{DynamicResource Nova.Footer}" CornerRadius="0,0,14,14" Padding="20,8">
                 <Grid>
-                    <TextBlock x:Name="StatusText" FontSize="11.5" Foreground="#66FFFFFF" Text="Nova" />
-                    <TextBlock HorizontalAlignment="Right" FontSize="11.5" Foreground="#66FFFFFF"
-                               Text="↑↓ wybór   ·   Enter otwórz   ·   Ctrl+Enter pokaż w folderze   ·   Esc zamknij" />
+                    <TextBlock x:Name="StatusText" FontSize="11.5" Foreground="{DynamicResource Nova.TextFaint}" Text="Nova" />
+                    <TextBlock HorizontalAlignment="Right" FontSize="11.5" Foreground="{DynamicResource Nova.TextFaint}"
+                               Text="Enter otwórz  ·  Ctrl+Enter folder  ·  Ctrl+P przypnij  ·  Ctrl+H ukryj  ·  Esc" />
                 </Grid>
             </Border>
         </Grid>

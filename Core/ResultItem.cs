@@ -29,6 +29,13 @@ public sealed class ResultItem : INotifyPropertyChanged
     public bool TrackUsage { get; init; } = true;
     public bool IsFallback { get; init; }
 
+    /// <summary>Shown with a pin mark; set by the search engine.</summary>
+    public bool Pinned { get; set; }
+    public Visibility PinVisibility => Pinned ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Only apps, commands and files can be pinned or hidden (not calculator results etc.).</summary>
+    public bool CanPin => TrackUsage && (Id.StartsWith("app:") || Id.StartsWith("sys:") || Id.StartsWith("file:"));
+
     private string _subtitle = "";
     private string _originalSubtitle = "";
     public string Subtitle

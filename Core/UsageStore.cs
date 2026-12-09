@@ -43,6 +43,12 @@ public sealed class UsageStore
         Save();
     }
 
+    public void Clear()
+    {
+        _entries.Clear();
+        Save();
+    }
+
     public void Forget(string id)
     {
         if (_entries.Remove(id)) Save();

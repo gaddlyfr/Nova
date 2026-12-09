@@ -23,6 +23,7 @@ public partial class MainWindow : Window
         ResultsList.ItemsSource = _results;
         Deactivated += (_, _) => HideLauncher();
         _engine.AppsLoaded += () => { if (IsVisible) Refresh(); };
+        Settings.Changed += () => { if (IsVisible) Refresh(); };
     }
 
     public IntPtr Handle => new WindowInteropHelper(this).EnsureHandle();
@@ -129,7 +130,8 @@ public partial class MainWindow : Window
         Divider.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
 
         if (query.Length == 0)
-            StatusText.Text = any ? "Ostatnio używane" : $"Nova · {_engine.AppCount} aplikacji";
+            StatusText.Text = !any ? $"Nova · {_engine.AppCount} aplikacji · wpisz „settings”, by zmienić motyw"
+                : _results.Any(r => r.Pinned) ? "Przypięte i ostatnio używane" : "Ostatnio używane";
         else
             StatusText.Text = PluralResults(_results.Count(r => !r.IsFallback));
     }
@@ -186,6 +188,26 @@ public partial class MainWindow : Window
             case Key.Escape:
                 if (SearchBox.Text.Length > 0) SearchBox.Clear();
                 else HideLauncher();
+                e.Handled = true;
+                break;
+            case Key.P when ctrl:
+                if (ResultsList.SelectedItem is ResultItem { CanPin: true } toPin)
+                {
+                    bool pinned = Settings.Current.TogglePin(toPin.Id, toPin.Title);
+                    Refresh();
+                    StatusText.Text = pinned ? $"Przypięto: {toPin.Title}" : $"Odpięto: {toPin.Title}";
+                }
+                e.Handled = true;
+                break;
+            case Key.H when ctrl:
+                if (ResultsList.SelectedItem is ResultItem { CanPin: true } toHide)
+                {
+                    int index = ResultsList.SelectedIndex;
+                    Settings.Current.Hide(toHide.Id, toHide.Title);
+                    Refresh();
+                    SelectIndex(index);
+                    StatusText.Text = $"Ukryto: {toHide.Title} (przywrócisz w ustawieniach → Wyjątki)";
+                }
                 e.Handled = true;
                 break;
             case Key.Delete when ctrl && SearchBox.Text.Length == 0:

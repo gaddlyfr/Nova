@@ -3,7 +3,7 @@
 *Dawniej WinLaunch.*
 
 Szybki launcher dla Windows 11 w stylu Spotlight / Raycast. **Alt+Spacja** — i wszystko masz pod ręką.
-Natywny (C# / WPF, .NET 9), ciemny motyw, bez telemetrii, działa w zasobniku systemowym.
+Natywny (C# / WPF, .NET 9), 10 motywów kolorystycznych, bez telemetrii, działa w zasobniku systemowym.
 
 ## Co potrafi
 
@@ -16,19 +16,31 @@ Natywny (C# / WPF, .NET 9), ciemny motyw, bez telemetrii, działa w zasobniku sy
 | `> ipconfig` | Uruchamia polecenie w wierszu poleceń |
 | `g …`, `yt …`, `gh …`, `w …`, `tl …`, `mapa …` | Szukaj w Google / YouTube / GitHub / Wikipedii / Tłumaczu / Mapach |
 | `github.com` | Otwiera stronę |
+| `settings`, `ustawienia`, `motyw` | Okno ustawień Novy |
 | `zablokuj`, `uspij`, `wylacz`, `restart`, `kosz`, `wifi`, `bluetooth`, `dzwiek` | Polecenia systemowe (wyłączanie / restart wymagają drugiego Entera) |
 
-Pusty pasek pokazuje ostatnio używane rzeczy. Często uruchamiane wyniki same wskakują wyżej.
+Pusty pasek pokazuje przypięte, a pod nimi ostatnio używane rzeczy. Często uruchamiane wyniki same wskakują wyżej.
+
+## Ustawienia
+
+Wpisz `settings` (albo prawy klik na ikonie w zasobniku → **Ustawienia…**):
+
+- **Wygląd** — 10 motywów: Fiolet, Ocean, Turkus, Mięta, Bursztyn, Rubin, Róż, Grafit, Jasny i Akcent Windows (kolor z ustawień systemu). Zmienia się od razu, także ikona w zasobniku
+- **Przypięte** — wyniki zawsze na górze pustego paska i wygrywające w wyszukiwaniu; kolejność ustawiasz strzałkami
+- **Wyjątki** — ukryte wyniki, ukrywanie po słowach (np. `help`, `setup`) i foldery wykluczone z wyszukiwania plików
+- **Ogólne** — skrót (Alt / Ctrl+Alt / Ctrl / Shift+Alt + Spacja), co pokazywać (pliki, kalkulator, waluty, ostatnie, Google), uruchamianie z Windows, czyszczenie historii
 
 ## Skróty
 
-- **Alt+Spacja** — pokaż / ukryj (jeśli zajęty, np. przez PowerToys Run: **Ctrl+Alt+Spacja**)
+- **Alt+Spacja** — pokaż / ukryj (jeśli zajęty, np. przez PowerToys Run, Nova użyje innego — zmienisz w ustawieniach)
 - **↑ ↓ / PgUp PgDn** — wybór
 - **Enter** — otwórz · **Ctrl+Enter** — pokaż w folderze
+- **Ctrl+P** — przypnij / odepnij zaznaczony wynik
+- **Ctrl+H** — ukryj zaznaczony wynik (przywrócisz w ustawieniach → Wyjątki)
 - **Esc** — wyczyść / zamknij
 - **Ctrl+Delete** (na liście ostatnich) — usuń z historii
 
-Ikona w zasobniku: lewy klik otwiera, prawy — menu z opcją **Uruchamiaj z Windows**.
+Ikona w zasobniku: lewy klik otwiera, prawy — menu z **Ustawieniami** i opcją **Uruchamiaj z Windows**.
 
 ## Budowanie
 
@@ -39,7 +51,7 @@ dotnet run
 dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
 ```
 
-Dane (historia, kursy, log) są w `%APPDATA%\Nova`.
+Dane (ustawienia, historia, kursy, log) są w `%APPDATA%\Nova`.
 
 ## Licencja
 

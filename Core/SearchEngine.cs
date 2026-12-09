@@ -14,6 +14,7 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
     public event Action? ReloadRequested;
     public event Action? QuitRequested;
     public event Action? AppsLoaded;
+    public event Action? SettingsRequested;
 
     private List<AppEntry> _apps = [];
     private Dictionary<string, AppEntry> _appsByPath = new(StringComparer.OrdinalIgnoreCase);
@@ -43,7 +44,8 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
     public List<ResultItem> Query(string raw)
     {
         var q = raw.Trim();
-        if (q.Length == 0) return Recent();
+        if (q.Length == 0) return Home();
+        var settings = Settings.Current;
 
         var list = new List<ResultItem>();
 
@@ -59,67 +61,126 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
         var web = WebPrefixItem(q);
         if (web != null) list.Add(web);
 
-        if (Calculator.TryEvaluate(q, out var value)) list.Add(CalcItem(value));
+        if (settings.ShowCalculator && Calculator.TryEvaluate(q, out var value)) list.Add(CalcItem(value));
 
-        var currency = CurrencyItem(q);
+        var currency = settings.ShowCurrency ? CurrencyItem(q) : null;
         if (currency != null) list.Add(currency);
 
         if (LooksLikeUrl(q)) list.Add(UrlItem(q));
 
-        var nq = Text.Norm(q);
+        var hidden = settings.Hidden.Select(h => h.Id).ToHashSet();
+        var pinned = settings.Pinned.Select(h => h.Id).ToHashSet();
+        list.AddRange(Match(Text.Norm(q), MaxMatches, hidden, pinned, settings));
+
+        if (settings.ShowWebFallback)
+            list.Add(WebSearchItem("Google", "https://www.google.com/search?q={0}", q, fallback: true));
+        return list;
+    }
+
+    /// <summary>Apps and commands matching the (normalized) query, best first.</summary>
+    private List<ResultItem> Match(string nq, int max, HashSet<string>? hidden, HashSet<string>? pinned, Settings? settings)
+    {
         var matches = new List<(int Score, string Title, Func<ResultItem> Make)>();
 
         foreach (var app in _apps)
         {
+            var id = AppId(app);
+            if (hidden != null && hidden.Contains(id)) continue;
+            if (settings != null && settings.IsExcludedByWords(app.NormName)) continue;
             int s = Text.Score(nq, app.NormName);
             if (s > 0)
             {
                 var a = app;
-                matches.Add((s + Usage.Boost(AppId(a)), a.Name, () => AppItem(a)));
+                bool pin = pinned?.Contains(id) == true;
+                matches.Add((s + Usage.Boost(id) + (pin ? 500 : 0), a.Name, () => Mark(AppItem(a), pin)));
             }
         }
 
         foreach (var cmd in Commands)
         {
+            if (hidden != null && hidden.Contains(cmd.Id)) continue;
             int s = cmd.Keywords.Max(k => Text.Score(nq, k));
             if (s > 0)
             {
                 var c = cmd;
-                matches.Add((s + Usage.Boost(c.Id), c.Title, () => CommandItem(c)));
+                bool pin = pinned?.Contains(c.Id) == true;
+                matches.Add((s + c.Bonus + Usage.Boost(c.Id) + (pin ? 500 : 0), c.Title, () => Mark(CommandItem(c), pin)));
             }
         }
 
-        list.AddRange(matches
+        return matches
             .OrderByDescending(m => m.Score)
             .ThenBy(m => m.Title.Length)
-            .Take(MaxMatches)
-            .Select(m => m.Make()));
-
-        list.Add(WebSearchItem("Google", "https://www.google.com/search?q={0}", q, fallback: true));
-        return list;
+            .Take(max)
+            .Select(m => m.Make())
+            .ToList();
     }
 
-    public static bool ShouldSearchFiles(string q) => q.Trim().Length >= 3 && !q.TrimStart().StartsWith('>');
+    private static ResultItem Mark(ResultItem item, bool pinned)
+    {
+        item.Pinned = pinned;
+        return item;
+    }
+
+    /// <summary>Apps and commands for the "add" boxes in settings (ignores pins and exclusions).</summary>
+    public List<ResultItem> Candidates(string q)
+    {
+        var nq = Text.Norm(q.Trim());
+        return nq.Length == 0 ? [] : Match(nq, 8, null, null, null);
+    }
+
+    public static bool ShouldSearchFiles(string q) =>
+        Settings.Current.ShowFiles && q.Trim().Length >= 3 && !q.TrimStart().StartsWith('>');
 
     public async Task<List<ResultItem>> SearchFilesAsync(string q, CancellationToken ct)
     {
-        var paths = await FileSearch.SearchAsync(q, 6, ct);
-        return paths.Select(FileItem).ToList();
+        var settings = Settings.Current;
+        var paths = await FileSearch.SearchAsync(q, 12, ct);
+        return paths
+            .Where(p => !settings.IsHidden("file:" + p)
+                        && !settings.IsInExcludedFolder(p)
+                        && !settings.IsExcludedByWords(Text.Norm(Path.GetFileName(p))))
+            .Take(6)
+            .Select(p => Mark(FileItem(p), settings.IsPinned("file:" + p)))
+            .ToList();
     }
 
-    private List<ResultItem> Recent()
+    /// <summary>Empty query: pinned items first, then recently used.</summary>
+    private List<ResultItem> Home()
     {
+        var settings = Settings.Current;
         var list = new List<ResultItem>();
-        foreach (var id in Usage.Top(12))
+        foreach (var p in settings.Pinned)
         {
+            var item = FromId(p.Id);
+            if (item != null) list.Add(Mark(item, true));
+        }
+
+        if (!settings.ShowRecent) return list;
+        int recent = 0;
+        foreach (var id in Usage.Top(30))
+        {
+            if (settings.IsPinned(id) || settings.IsHidden(id)) continue;
             var item = FromId(id);
-            if (item != null) list.Add(item);
-            if (list.Count >= 7) break;
+            if (item == null || settings.IsExcludedByWords(Text.Norm(item.Title))) continue;
+            list.Add(item);
+            if (++recent >= 7) break;
         }
         return list;
     }
 
-    private ResultItem? FromId(string id)
+    /// <summary>Row for a saved pin / exclusion in settings — also when the target no longer exists.</summary>
+    public ResultItem Describe(SavedItem saved) =>
+        FromId(saved.Id) ?? new ResultItem
+        {
+            Id = saved.Id,
+            Title = saved.Title,
+            Subtitle = "Niedostępne (odinstalowane lub usunięte)",
+            Glyph = "",
+            Execute = () => { },
+        };
+
+    public ResultItem? FromId(string id)
     {
         if (id.StartsWith("app:"))
             return _appsByPath.TryGetValue(id[4..], out var app) ? AppItem(app) : null;
@@ -318,18 +379,23 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
 
     // --------------------------------------------------------------- commands
 
-    private sealed record Command(string Id, string Title, string Subtitle, string Glyph, string[] Keywords, Action Run, bool Confirm = false);
+    private sealed record Command(string Id, string Title, string Subtitle, string Glyph, string[] Keywords, Action Run,
+        bool Confirm = false, int Bonus = 0);
 
     private Command[]? _commands;
     private Command[] Commands => _commands ??= BuildCommands();
 
     private Command[] BuildCommands()
     {
-        Command C(string id, string title, string sub, string glyph, string kw, Action run, bool confirm = false) =>
-            new(id, title, sub, glyph, kw.Split('|').Append(title).Select(Text.Norm).ToArray(), run, confirm);
+        Command C(string id, string title, string sub, string glyph, string kw, Action run, bool confirm = false, int bonus = 0) =>
+            new(id, title, sub, glyph, kw.Split('|').Append(title).Select(Text.Norm).ToArray(), run, confirm, bonus);
 
         return
         [
+            // "settings" / "ustawienia" should open Nova's own settings first.
+            C("sys:nova-settings", "Ustawienia Nova", "Motyw, przypięte, wyjątki, skrót klawiszowy", "",
+                "settings|ustawienia|ustawienia nova|nova|motyw|motywy|theme|wyglad|kolory|przypiete|wyjatki|preferencje",
+                () => SettingsRequested?.Invoke(), bonus: 400),
             C("sys:lock", "Zablokuj komputer", "Ekran blokady", "", "zablokuj|lock|blokada", () => Native.LockWorkStation()),
             C("sys:sleep", "Uśpij", "Tryb uśpienia", "", "uspij|sleep|uspienie", () => Native.SetSuspendState(false, false, false)),
             C("sys:shutdown", "Wyłącz komputer", "Zamyka system", "", "wylacz|shutdown|zamknij system|power off",

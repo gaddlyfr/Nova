@@ -1,0 +1,549 @@
+<Window x:Class="Nova.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Ustawienia Nova"
+        Width="860" Height="600"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        ShowInTaskbar="True"
+        UseLayoutRounding="True"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        Foreground="{DynamicResource Nova.Text}"
+        PreviewKeyDown="OnPreviewKeyDown">
+
+    <Window.Resources>
+        <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+        <!-- slim scrollbar -->
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="6" />
+            <Setter Property="MinWidth" Value="6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border CornerRadius="3" Background="{DynamicResource Nova.GlyphBg}" />
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- left navigation -->
+        <Style x:Key="NavItem" TargetType="RadioButton">
+            <Setter Property="GroupName" Value="Nav" />
+            <Setter Property="Foreground" Value="{DynamicResource Nova.TextDim}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="12,9">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{TemplateBinding Tag}" FontFamily="{StaticResource IconFont}" FontSize="15"
+                                           VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <ContentPresenter VerticalAlignment="Center" TextElement.FontSize="14" />
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Nova.Hover}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Nova.Selection}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Nova.Text}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- buttons -->
+        <Style x:Key="Pill" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource Nova.Text}" />
+            <Setter Property="Background" Value="{DynamicResource Nova.GlyphBg}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Nova.Selection}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="IconButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource Nova.TextDim}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="7">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Nova.GlyphBg}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Nova.Text}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- hotkey chips -->
+        <Style x:Key="Chip" TargetType="RadioButton">
+            <Setter Property="GroupName" Value="Hotkey" />
+            <Setter Property="Foreground" Value="{DynamicResource Nova.Text}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" Background="{DynamicResource Nova.GlyphBg}" CornerRadius="8" Padding="14,8">
+                            <ContentPresenter TextElement.FontSize="13" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Nova.Selection}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Nova.Accent}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Nova.OnAccent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- switch with a label on the left -->
+        <Style x:Key="Switch" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource Nova.Text}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="Row" Background="Transparent" CornerRadius="8" Padding="12,9">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter VerticalAlignment="Center" />
+                                <Border x:Name="Track" Grid.Column="1" Width="38" Height="20" CornerRadius="10"
+                                        Background="{DynamicResource Nova.GlyphBg}" VerticalAlignment="Center" Margin="16,0,0,0">
+                                    <Ellipse x:Name="Knob" Width="14" Height="14" HorizontalAlignment="Left" Margin="3,0"
+                                             Fill="{DynamicResource Nova.TextDim}" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource Nova.Hover}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource Nova.Accent}" />
+                                <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource Nova.OnAccent}" />
+                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- text field with placeholder in Tag -->
+        <Style x:Key="Field" TargetType="TextBox">
+            <Setter Property="Foreground" Value="{DynamicResource Nova.Text}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource Nova.AccentText}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource Nova.Accent}" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd" Background="{DynamicResource Nova.Card}" BorderBrush="{DynamicResource Nova.Divider}"
+                                BorderThickness="1" CornerRadius="8" Padding="10,7">
+                            <Grid>
+                                <TextBlock x:Name="Ph" Text="{TemplateBinding Tag}" Foreground="{DynamicResource Nova.Hint}"
+                                           IsHitTestVisible="False" Visibility="Collapsed" Margin="2,0,0,0" />
+                                <ScrollViewer x:Name="PART_ContentHost" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Text" Value="">
+                                <Setter TargetName="Ph" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Nova.Accent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="H2" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Nova.Text}" />
+            <Setter Property="Margin" Value="0,22,0,4" />
+        </Style>
+
+        <Style x:Key="Desc" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="{DynamicResource Nova.TextDim}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+        </Style>
+
+        <Style x:Key="Empty" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="{DynamicResource Nova.TextFaint}" />
+            <Setter Property="Margin" Value="12,8" />
+        </Style>
+
+        <!-- icon + title + subtitle, shared by all item rows -->
+        <DataTemplate x:Key="ItemHead">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="38" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Image Source="{Binding Icon}" Width="24" Height="24" HorizontalAlignment="Left"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <Border Width="24" Height="24" CornerRadius="6" Background="{DynamicResource Nova.GlyphBg}" HorizontalAlignment="Left"
+                        Visibility="{Binding GlyphVisibility}">
+                    <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="12"
+                               Foreground="{DynamicResource Nova.Glyph}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" FontSize="13.5" Foreground="{DynamicResource Nova.Text}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Subtitle}" FontSize="11.5" Foreground="{DynamicResource Nova.TextFaint}"
+                               TextTrimming="CharacterEllipsis" Visibility="{Binding SubtitleVisibility}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="PinnedRow">
+            <Border Padding="10,6" CornerRadius="8" Background="{DynamicResource Nova.Card}" Margin="0,0,0,4">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ItemHead}" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0">
+                        <Button Style="{StaticResource IconButton}" Content="&#xE70E;" ToolTip="Wyżej" Click="OnPinUp" />
+                        <Button Style="{StaticResource IconButton}" Content="&#xE70D;" ToolTip="Niżej" Click="OnPinDown" />
+                        <Button Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="Odepnij" Click="OnUnpin" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="HiddenRow">
+            <Border Padding="10,6" CornerRadius="8" Background="{DynamicResource Nova.Card}" Margin="0,0,0,4">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ItemHead}" />
+                    <Button Grid.Column="1" Style="{StaticResource Pill}" Padding="12,5" Margin="10,0,0,0"
+                            Content="Pokaż znowu" Click="OnUnhide" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- search suggestion: whole row is a button -->
+        <DataTemplate x:Key="CandidateRow">
+            <Button Click="OnCandidateClick" Cursor="Hand" FocusVisualStyle="{x:Null}" Margin="0,0,0,2">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="10,6">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ItemHead}" />
+                                <TextBlock x:Name="Plus" Grid.Column="1" Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="12"
+                                           Foreground="{DynamicResource Nova.TextFaint}" VerticalAlignment="Center" Margin="10,0,6,0" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Nova.Selection}" />
+                                <Setter TargetName="Plus" Property="Foreground" Value="{DynamicResource Nova.AccentText}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+            </Button>
+        </DataTemplate>
+
+        <DataTemplate x:Key="StringRow">
+            <Border Padding="12,4,6,4" CornerRadius="8" Background="{DynamicResource Nova.Card}" Margin="0,0,0,4">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding}" FontSize="13" Foreground="{DynamicResource Nova.Text}"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="1" Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="Usuń" Click="OnRemoveString" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- theme card -->
+        <DataTemplate x:Key="ThemeCard">
+            <RadioButton GroupName="Theme" IsChecked="{Binding IsSelected, Mode=OneTime}" Checked="OnThemeChecked" FocusVisualStyle="{x:Null}"
+                         Cursor="Hand" Margin="0,0,10,12">
+                <RadioButton.Template>
+                    <ControlTemplate TargetType="RadioButton">
+                        <StackPanel Width="122">
+                            <Border x:Name="Frame" CornerRadius="12" BorderThickness="2" BorderBrush="Transparent" Padding="3">
+                                <Border Background="{Binding Bg}" CornerRadius="9" Height="78" Padding="10,9">
+                                    <StackPanel>
+                                        <Border Height="7" Width="64" CornerRadius="3.5" Background="{Binding Line}" HorizontalAlignment="Left" />
+                                        <Border Height="1" Background="{Binding Divider}" Margin="-10,8,-10,6" />
+                                        <Border Height="16" CornerRadius="4" Background="{Binding Sel}" Padding="5,0">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Ellipse Width="7" Height="7" Fill="{Binding Accent}" />
+                                                <Border Height="5" Width="50" CornerRadius="2.5" Background="{Binding Line}" Margin="6,0,0,0" />
+                                            </StackPanel>
+                                        </Border>
+                                        <StackPanel Orientation="Horizontal" Margin="5,6,0,0">
+                                            <Ellipse Width="7" Height="7" Fill="{Binding Soft}" />
+                                            <Border Height="5" Width="38" CornerRadius="2.5" Background="{Binding Line}" Margin="6,0,0,0" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </Border>
+                            <TextBlock x:Name="Name" Text="{Binding Name}" FontSize="12.5" Margin="4,6,0,0"
+                                       Foreground="{DynamicResource Nova.TextDim}" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Nova.Divider}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Nova.Accent}" />
+                                <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource Nova.Text}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </RadioButton.Template>
+            </RadioButton>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Border Margin="16" CornerRadius="14" Background="{DynamicResource Nova.BgSolid}"
+            BorderBrush="{DynamicResource Nova.Border}" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="24" ShadowDepth="6" Direction="270" Opacity="0.45" Color="Black" />
+        </Border.Effect>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="210" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- navigation -->
+            <Border Background="{DynamicResource Nova.Footer}" CornerRadius="14,0,0,14" Padding="12,18,12,14"
+                    MouseLeftButtonDown="OnDrag">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,22">
+                        <Border Width="34" Height="34" CornerRadius="9" Background="{DynamicResource Nova.Accent}">
+                            <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="16"
+                                       Foreground="{DynamicResource Nova.OnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="Nova" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="Ustawienia" FontSize="12" Foreground="{DynamicResource Nova.TextDim}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <TextBlock x:Name="VersionText" DockPanel.Dock="Bottom" FontSize="11.5" Margin="10,0,0,0"
+                               Foreground="{DynamicResource Nova.TextFaint}" />
+
+                    <StackPanel>
+                        <RadioButton x:Name="NavLook" Style="{StaticResource NavItem}" Tag="&#xE790;" Content="Wygląd"
+                                     IsChecked="True" Checked="OnNav" />
+                        <RadioButton x:Name="NavPinned" Style="{StaticResource NavItem}" Tag="&#xE718;" Content="Przypięte" Checked="OnNav" />
+                        <RadioButton x:Name="NavHidden" Style="{StaticResource NavItem}" Tag="&#xED1A;" Content="Wyjątki" Checked="OnNav" />
+                        <RadioButton x:Name="NavGeneral" Style="{StaticResource NavItem}" Tag="&#xE713;" Content="Ogólne" Checked="OnNav" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- content -->
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Background="Transparent" MouseLeftButtonDown="OnDrag" Margin="0,0,0,4">
+                    <TextBlock x:Name="PageTitle" Text="Wygląd" FontSize="22" FontWeight="SemiBold" Margin="30,20,0,0" />
+                    <Button Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="Zamknij (Esc)"
+                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,12,0" Click="OnClose" />
+                </Grid>
+
+                <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Padding="30,0,22,24">
+                    <Grid>
+                        <!-- Wygląd -->
+                        <StackPanel x:Name="PageLook">
+                            <TextBlock Style="{StaticResource Desc}" Text="Motyw zmienia się od razu — w launcherze, w tym oknie i w ikonie w zasobniku." />
+                            <ItemsControl x:Name="ThemeList" ItemTemplate="{StaticResource ThemeCard}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+
+                        <!-- Przypięte -->
+                        <StackPanel x:Name="PagePinned" Visibility="Collapsed">
+                            <TextBlock Style="{StaticResource Desc}"
+                                       Text="Przypięte wyniki są zawsze na górze przy pustym polu i wygrywają w wyszukiwaniu. W launcherze: Ctrl&#x2060;+&#x2060;P przypina lub odpina zaznaczony wynik." />
+                            <ItemsControl x:Name="PinnedList" ItemTemplate="{StaticResource PinnedRow}" />
+                            <TextBlock x:Name="PinnedEmpty" Style="{StaticResource Empty}" Text="Nic nie jest przypięte." />
+
+                            <TextBlock Style="{StaticResource H2}" Text="Dodaj" />
+                            <TextBox x:Name="PinSearch" Style="{StaticResource Field}" Tag="Szukaj aplikacji lub polecenia…"
+                                     TextChanged="OnPinSearchChanged" />
+                            <ItemsControl x:Name="PinCandidates" ItemTemplate="{StaticResource CandidateRow}" Tag="pin" Margin="0,6,0,0" />
+                        </StackPanel>
+
+                        <!-- Wyjątki -->
+                        <StackPanel x:Name="PageHidden" Visibility="Collapsed">
+                            <TextBlock Style="{StaticResource Desc}"
+                                       Text="Rzeczy, których Nova ma nie pokazywać. W launcherze: Ctrl&#x2060;+&#x2060;H ukrywa zaznaczony wynik." />
+
+                            <TextBlock Style="{StaticResource H2}" Text="Ukryte wyniki" Margin="0,4,0,8" />
+                            <ItemsControl x:Name="HiddenList" ItemTemplate="{StaticResource HiddenRow}" />
+                            <TextBlock x:Name="HiddenEmpty" Style="{StaticResource Empty}" Text="Nic nie jest ukryte." />
+                            <TextBox x:Name="HideSearch" Style="{StaticResource Field}" Tag="Ukryj aplikację lub polecenie…" Margin="0,6,0,0"
+                                     TextChanged="OnHideSearchChanged" />
+                            <ItemsControl x:Name="HideCandidates" ItemTemplate="{StaticResource CandidateRow}" Tag="hide" Margin="0,6,0,0" />
+
+                            <TextBlock Style="{StaticResource H2}" Text="Ukryj wyniki zawierające słowa" />
+                            <TextBlock Style="{StaticResource Desc}" Text="Np. „help”, „setup”, „documentation” — dotyczy aplikacji, poleceń i plików." />
+                            <ItemsControl x:Name="WordsList" ItemTemplate="{StaticResource StringRow}" Tag="words" />
+                            <Grid Margin="0,2,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="WordBox" Style="{StaticResource Field}" Tag="Słowo…" KeyDown="OnWordKeyDown" />
+                                <Button Grid.Column="1" Style="{StaticResource Pill}" Content="Dodaj" Margin="8,0,0,0" Click="OnAddWord" />
+                            </Grid>
+
+                            <TextBlock Style="{StaticResource H2}" Text="Wykluczone foldery" />
+                            <TextBlock Style="{StaticResource Desc}" Text="Pliki z tych folderów (i ich podfolderów) nie pojawią się w wynikach." />
+                            <ItemsControl x:Name="FoldersList" ItemTemplate="{StaticResource StringRow}" Tag="folders" />
+                            <Button Style="{StaticResource Pill}" HorizontalAlignment="Left" Margin="0,2,0,0" Click="OnAddFolder">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBlock Text="Dodaj folder…" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <!-- Ogólne -->
+                        <StackPanel x:Name="PageGeneral" Visibility="Collapsed">
+                            <TextBlock Style="{StaticResource H2}" Text="Skrót klawiszowy" Margin="0,0,0,8" />
+                            <WrapPanel x:Name="HotkeyPanel" />
+                            <TextBlock x:Name="HotkeyStatus" Style="{StaticResource Desc}" />
+
+                            <TextBlock Style="{StaticResource H2}" Text="Co pokazywać" Margin="0,14,0,6" />
+                            <CheckBox x:Name="ShowFilesBox" Style="{StaticResource Switch}" Click="OnToggle">
+                                <StackPanel>
+                                    <TextBlock Text="Pliki i foldery" FontSize="13.5" />
+                                    <TextBlock Text="Wyniki z indeksu Windows Search" FontSize="11.5" Foreground="{DynamicResource Nova.TextFaint}" />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox x:Name="ShowCalcBox" Style="{StaticResource Switch}" Click="OnToggle">
+                                <StackPanel>
+                                    <TextBlock Text="Kalkulator" FontSize="13.5" />
+                                    <TextBlock Text="2+2*3, sqrt(2), 20%" FontSize="11.5" Foreground="{DynamicResource Nova.TextFaint}" />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox x:Name="ShowFxBox" Style="{StaticResource Switch}" Click="OnToggle">
+                                <StackPanel>
+                                    <TextBlock Text="Przelicznik walut" FontSize="13.5" />
+                                    <TextBlock Text="100 usd, 250 eur na pln — kurs NBP" FontSize="11.5" Foreground="{DynamicResource Nova.TextFaint}" />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox x:Name="ShowRecentBox" Style="{StaticResource Switch}" Click="OnToggle">
+                                <StackPanel>
+                                    <TextBlock Text="Ostatnio używane" FontSize="13.5" />
+                                    <TextBlock Text="Przy pustym polu, pod przypiętymi" FontSize="11.5" Foreground="{DynamicResource Nova.TextFaint}" />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox x:Name="ShowWebBox" Style="{StaticResource Switch}" Click="OnToggle">
+                                <StackPanel>
+                                    <TextBlock Text="„Szukaj w Google” na końcu listy" FontSize="13.5" />
+                                    <TextBlock Text="Prefiksy g, yt, gh… działają zawsze" FontSize="11.5" Foreground="{DynamicResource Nova.TextFaint}" />
+                                </StackPanel>
+                            </CheckBox>
+
+                            <TextBlock Style="{StaticResource H2}" Text="System" Margin="0,14,0,6" />
+                            <CheckBox x:Name="AutostartBox" Style="{StaticResource Switch}" Click="OnAutostart">
+                                <StackPanel>
+                                    <TextBlock Text="Uruchamiaj z Windows" FontSize="13.5" />
+                                    <TextBlock Text="Nova startuje w tle po zalogowaniu" FontSize="11.5" Foreground="{DynamicResource Nova.TextFaint}" />
+                                </StackPanel>
+                            </CheckBox>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <Button Style="{StaticResource Pill}" Content="Otwórz folder danych" Click="OnOpenData" />
+                                <Button Style="{StaticResource Pill}" Content="Wyczyść historię" Margin="8,0,0,0" Click="OnClearHistory" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>
