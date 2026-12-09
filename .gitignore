@@ -5,3 +5,4 @@ publish/
 .vs/
 *.user
 *.DotSettings.user
+release/
