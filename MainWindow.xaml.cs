@@ -35,7 +35,7 @@ public partial class MainWindow : Window
         ResultsList.ItemsSource = _results;
         Placeholder.Text = DefaultPlaceholder;
         HintsText.Text = DefaultHints;
-        Deactivated += (_, _) => HideLauncher();
+        Deactivated += (_, _) => { if (!_dialogOpen) HideLauncher(); };
         _engine.AppsLoaded += () => { if (IsVisible && _actionTarget == null) Refresh(); };
         Settings.Changed += () => { if (IsVisible && _actionTarget == null) Refresh(); };
         _engine.QueryRequested += q =>
@@ -72,7 +72,7 @@ public partial class MainWindow : Window
         // Build the content and size the window before it becomes visible.
         Refresh();
         UpdateLayout();
-        PositionOnActiveScreen();
+        PositionOnActiveScreen(fg);
 
         Show();
         Activate();
@@ -124,10 +124,34 @@ public partial class MainWindow : Window
     }
 
     private bool _hidePending;
+    private bool _dialogOpen;
 
-    private void PositionOnActiveScreen()
+    public void ShowResultDialog(Window dialog)
     {
-        var area = Forms.Screen.FromPoint(Forms.Cursor.Position).WorkingArea; // device pixels
+        _dialogOpen = true;
+        try
+        {
+            dialog.Owner = this;
+            dialog.ShowDialog();
+        }
+        finally
+        {
+            _dialogOpen = false;
+            SearchBox.Focus();
+        }
+    }
+
+    private void PositionOnActiveScreen(IntPtr foreground)
+    {
+        var screen = Settings.Current.LaunchMonitor switch
+        {
+            "primary" => Forms.Screen.PrimaryScreen,
+            "active" when foreground != IntPtr.Zero && foreground != Handle => Forms.Screen.FromHandle(foreground),
+            "active" => Forms.Screen.PrimaryScreen,
+            _ => Forms.Screen.FromPoint(Forms.Cursor.Position),
+        };
+        var area = screen?.WorkingArea ?? System.Drawing.Rectangle.Empty;
+        if (area.IsEmpty) return;
         var source = HwndSource.FromHwnd(Handle);
         double scale = source?.CompositionTarget?.TransformFromDevice.M11 ?? 1.0;
 
@@ -146,7 +170,7 @@ public partial class MainWindow : Window
         Refresh();
     }
 
-    private async void Refresh()
+    private async void Refresh(string? preferredId = null)
     {
         var query = SearchBox.Text;
         Placeholder.Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -164,6 +188,7 @@ public partial class MainWindow : Window
             item.EnsureIcon();
         }
         SelectIndex(0);
+        RestoreSelection(preferredId);
         UpdateChrome(query);
 
         _fileCts?.Cancel();
@@ -190,6 +215,7 @@ public partial class MainWindow : Window
                 f.EnsureIcon();
             }
             if (ResultsList.SelectedIndex < 0 || onlyFallbackSelected) SelectIndex(0);
+            RestoreSelection(preferredId);
             UpdateChrome(query);
         }
         catch (OperationCanceledException) { }
@@ -272,9 +298,18 @@ public partial class MainWindow : Window
 
         SetQuerySilently(_savedQuery);
         SearchBox.CaretIndex = _savedQuery.Length;
-        Refresh();
-        int i = _results.ToList().FindIndex(r => r.Id == target.Id);
-        if (i >= 0) SelectIndex(i);
+        Refresh(target.Id);
+    }
+
+    private void RestoreSelection(string? id)
+    {
+        if (id == null) return;
+        for (int i = 0; i < _results.Count; i++)
+        {
+            if (_results[i].Id != id) continue;
+            SelectIndex(i);
+            return;
+        }
     }
 
     private void SetQuerySilently(string text)

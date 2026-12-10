@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -38,6 +39,7 @@ public partial class SettingsWindow : Window
         FoldersList.ItemsSource = _folders;
 
         var version = typeof(App).Assembly.GetName().Version;
+        AccentHex.Text = Settings.Current.CustomAccent ?? "";
         VersionText.Text = $"Nova {version?.Major}.{version?.Minor}.{version?.Build}";
 
         ThemeList.ItemsSource = Themes.All.Select(t => new ThemeCard(t, t.Id == Themes.Current.Id)).ToList();
@@ -132,6 +134,28 @@ public partial class SettingsWindow : Window
             b.Freeze();
             return b;
         }
+    }
+
+    private void OnApplyAccent(object sender, RoutedEventArgs e)
+    {
+        var hex = AccentHex.Text.Trim();
+        if (!Themes.IsAccent(hex))
+        {
+            MessageBox.Show(this, "Wpisz kolor w formacie #RRGGBB.", "Własny akcent");
+            return;
+        }
+
+        SetAccent(hex.ToUpperInvariant());
+    }
+
+    private void OnResetAccent(object sender, RoutedEventArgs e) => SetAccent(null);
+
+    private void SetAccent(string? hex)
+    {
+        Settings.Current.CustomAccent = hex;
+        AccentHex.Text = hex ?? "";
+        Themes.Apply(Themes.Get(Settings.Current.Theme));
+        Settings.Save();
     }
 
     private void OnThemeChecked(object sender, RoutedEventArgs e)
@@ -272,6 +296,17 @@ public partial class SettingsWindow : Window
     private readonly ObservableCollection<Shortcut> _shortcuts = [];
     private Shortcut? _editing;
 
+    public void NewShortcut(string name, string target)
+    {
+        ResetShortcutForm();
+        NavShortcuts.IsChecked = true;
+        OnNav(NavShortcuts, new RoutedEventArgs());
+        CutName.Text = name;
+        CutTarget.Text = target;
+        CutCancel.Visibility = Visibility.Visible;
+        CutKeyword.Focus();
+    }
+
     private void OnShortcutKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter) return;
@@ -297,6 +332,12 @@ public partial class SettingsWindow : Window
         if (!target.StartsWith('>') && !target.Contains("://") && !target.Contains(':') && !target.StartsWith("\\\\")
             && target.Contains('.') && !target.Contains(' ') && !File.Exists(target))
             target = "https://" + target;
+
+        if (Text.Norm(keyword) is "plik" or "apka" or "okna" &&
+            Text.Norm(_editing?.Keyword ?? "") != Text.Norm(keyword) &&
+            MessageBox.Show(this, $"Skrót „{keyword}” przejmie tę nazwę wyszukiwania. Zapisać?",
+                "Nova", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
 
         if (_editing != null) Settings.Current.Shortcuts.Remove(_editing);
         Settings.Current.Shortcuts.Add(new Shortcut { Keyword = keyword, Target = target, Name = name });
@@ -337,6 +378,55 @@ public partial class SettingsWindow : Window
         Settings.Current.Shortcuts.Remove(s);
         if (_editing == s) ResetShortcutForm();
         Settings.Save();
+    }
+
+    private void OnExportShortcuts(object sender, RoutedEventArgs e)
+    {
+        var picker = new Microsoft.Win32.SaveFileDialog { Filter = "JSON (*.json)|*.json", FileName = "nova-skroty.json" };
+        if (picker.ShowDialog(this) != true) return;
+        try
+        {
+            File.WriteAllText(picker.FileName, JsonSerializer.Serialize(Settings.Current.Shortcuts,
+                new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Eksport skrótów"); }
+    }
+
+    private void OnImportShortcuts(object sender, RoutedEventArgs e)
+    {
+        var picker = new Microsoft.Win32.OpenFileDialog { Filter = "JSON (*.json)|*.json" };
+        if (picker.ShowDialog(this) != true) return;
+
+        try
+        {
+            using var stream = File.OpenRead(picker.FileName);
+            if (stream.Length > 1024 * 1024) throw new InvalidDataException("Plik skrótów przekracza 1 MB.");
+            var shortcuts = JsonSerializer.Deserialize<List<Shortcut>>(stream)
+                ?? throw new InvalidDataException("Plik nie zawiera listy skrótów.");
+            var used = Settings.Current.Shortcuts.Select(s => Text.Norm(s.Keyword)).ToHashSet();
+            var dialog = new SelectionWindow("Import skrótów") { Owner = this };
+            foreach (var shortcut in shortcuts)
+            {
+                if (shortcut?.Keyword is not { } keyword || string.IsNullOrWhiteSpace(shortcut.Target) ||
+                    keyword.Trim().Length == 0 || keyword.Trim().Any(char.IsWhiteSpace)) continue;
+                shortcut.Keyword = keyword.Trim().ToLowerInvariant();
+                shortcut.Name ??= "";
+                shortcut.Target = shortcut.Target.Trim();
+                var key = Text.Norm(shortcut.Keyword);
+                bool conflict = !used.Add(key);
+                bool reserved = key is "plik" or "apka" or "okna";
+                var target = shortcut.Target;
+                bool missing = !target.StartsWith('>') && Path.IsPathFullyQualified(target.Trim('"')) &&
+                    !File.Exists(target.Trim('"')) && !Directory.Exists(target.Trim('"'));
+                string hint = conflict ? " (konflikt nazwy)" : reserved ? " (nazwa zakresu wyszukiwania)" :
+                    missing ? " (brak celu na tym komputerze)" : "";
+                dialog.Add(shortcut, hint, !conflict && !missing && !reserved, !conflict);
+            }
+            if (dialog.ShowDialog() != true) return;
+            Settings.Current.Shortcuts.AddRange(dialog.Selected);
+            Settings.Save();
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Import skrótów"); }
     }
 
     private void OnBrowseShortcut(object sender, RoutedEventArgs e)
@@ -399,10 +489,18 @@ public partial class SettingsWindow : Window
         ShowWebBox.IsChecked = s.ShowWebFallback;
         ShowUnitsBox.IsChecked = s.ShowUnits;
         ShowAppPathsBox.IsChecked = s.ShowAppPaths;
+        LaunchMonitorBox.SelectedValue = s.LaunchMonitor;
         ShowWindowsBox.IsChecked = s.ShowWindows;
         ClipboardBox.IsChecked = s.ClipboardHistory;
         UpdatesBox.IsChecked = s.CheckUpdates;
         try { AutostartBox.IsChecked = Autostart.IsEnabled; } catch { /* ignore */ }
+    }
+
+    private void OnLaunchMonitorChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (LaunchMonitorBox.SelectedValue is not string value || value == Settings.Current.LaunchMonitor) return;
+        Settings.Current.LaunchMonitor = value;
+        Settings.Save();
     }
 
     private void OnToggle(object sender, RoutedEventArgs e)

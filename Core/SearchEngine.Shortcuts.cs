@@ -90,7 +90,10 @@ public sealed partial class SearchEngine
                 return;
             }
         }
-        ShellOpen(target); // website, file, folder, program, ms-settings:, steam://…
+        if (target.StartsWith(@"shell:AppsFolder\", StringComparison.OrdinalIgnoreCase))
+            ShellOpen("explorer.exe", target);
+        else
+            ShellOpen(target);
     }
 
     /// <summary>Shortcuts matching the query, scored like apps (and a bit higher — the user made them).</summary>

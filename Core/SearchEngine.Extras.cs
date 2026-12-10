@@ -274,10 +274,27 @@ public sealed partial class SearchEngine
             if (item.TrackUsage) Usage.Bump(item.Id);
         }, confirm: item.RequiresConfirm);
 
+        if ((id.StartsWith("app:") || id.StartsWith("file:")) && (item.Path ?? item.IconSource) is { } shortcutTarget)
+            Add("Utwórz skrót", "", "", () => ShortcutEditorRequested?.Invoke(item.Title, shortcutTarget));
+
+        if (id.StartsWith("rem:"))
+        {
+            string reminderId = id[4..];
+            Add("Odłóż o 10 minut", "", "", () => Reminders.Reschedule(reminderId, DateTime.Now.AddMinutes(10)), keepOpen: true);
+            Add("Zmień termin", "", "", () => ReminderEditorRequested?.Invoke(reminderId), keepOpen: true);
+        }
+
         var path = item.Path;
         if (path != null)
         {
             bool isDir = Directory.Exists(path);
+            if (id.StartsWith("file:") && !isDir && File.Exists(path))
+            {
+                if (FilePreviewWindow.CanPreview(path))
+                    Add("Podgląd", "", "", () => FilePreviewRequested?.Invoke(path), keepOpen: true);
+                if (FerrySend.FindExecutable() is { } ferry)
+                    Add("Wyślij przez Ferry", "", "", () => FerrySend.Start(ferry, path));
+            }
             var ext = Path.GetExtension(path).ToLowerInvariant();
             if (!isDir && ext is ".exe" or ".lnk" or ".bat" or ".cmd" or ".msi")
                 Add("Uruchom jako administrator", "", "", () =>

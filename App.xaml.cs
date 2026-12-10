@@ -51,6 +51,13 @@ public partial class App : Application
         _engine.ReloadRequested += () => _ = _engine.ReloadAppsAsync();
         _engine.QuitRequested += Quit;
         _engine.SettingsRequested += OpenSettings;
+        _engine.ShortcutEditorRequested += (name, target) =>
+        {
+            OpenSettings();
+            _settingsWindow?.NewShortcut(name, target);
+        };
+        _engine.ReminderEditorRequested += id => ChangeReminderTime(id);
+        _engine.FilePreviewRequested += path => _window?.ShowResultDialog(new FilePreviewWindow(path));
         _engine.UpdateCheckRequested += () => _ = CheckUpdatesAsync(manual: true);
 
         _window = new MainWindow(_engine);
@@ -316,6 +323,13 @@ public partial class App : Application
     // ---------------------------------------------------------------- settings
 
     private SettingsWindow? _settingsWindow;
+
+    private void ChangeReminderTime(string id)
+    {
+        var reminder = Reminders.Pending.FirstOrDefault(r => r.Id == id);
+        if (reminder == null) return;
+        _window?.ShowResultDialog(new ReminderTimeWindow(reminder));
+    }
 
     private void OpenSettings()
     {

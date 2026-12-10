@@ -458,6 +458,12 @@
                     <Grid>
                         <!-- Wygląd -->
                         <StackPanel x:Name="PageLook">
+                            <TextBlock Style="{StaticResource H2}" Text="Własny akcent" />
+                            <WrapPanel Margin="0,0,0,10">
+                                <TextBox x:Name="AccentHex" Style="{StaticResource Field}" Tag="#RRGGBB" Width="110" MaxLength="7" />
+                                <Button Style="{StaticResource Pill}" Content="Zastosuj" Click="OnApplyAccent" Margin="8,0,0,0" />
+                                <Button Style="{StaticResource Pill}" Content="Przywróć domyślny" Click="OnResetAccent" Margin="8,0,0,0" />
+                            </WrapPanel>
                             <TextBlock Style="{StaticResource Desc}" Text="Motyw zmienia się od razu — w launcherze, w tym oknie i w ikonie w zasobniku." />
                             <ItemsControl x:Name="ThemeList" ItemTemplate="{StaticResource ThemeCard}">
                                 <ItemsControl.ItemsPanel>
@@ -483,6 +489,10 @@
 
                         <!-- Skróty -->
                         <StackPanel x:Name="PageShortcuts" Visibility="Collapsed">
+                            <WrapPanel Margin="0,0,0,10">
+                                <Button Style="{StaticResource Pill}" Content="Importuj JSON…" Click="OnImportShortcuts" Margin="0,0,8,0" />
+                                <Button Style="{StaticResource Pill}" Content="Eksportuj JSON…" Click="OnExportShortcuts" />
+                            </WrapPanel>
                             <TextBlock Style="{StaticResource Desc}"
                                        Text="Twoje słowa w launcherze. Wpisujesz słowo → Nova otwiera stronę, plik, folder albo program, albo uruchamia polecenie." />
                             <ItemsControl x:Name="ShortcutsList" ItemTemplate="{StaticResource ShortcutRow}" />
@@ -562,6 +572,12 @@
                             <WrapPanel x:Name="HotkeyPanel" />
                             <TextBlock x:Name="HotkeyStatus" Style="{StaticResource Desc}" />
 
+                            <Label Content="Monitor launchera" Target="{Binding ElementName=LaunchMonitorBox}" Foreground="{DynamicResource Nova.Text}" />
+                            <ComboBox x:Name="LaunchMonitorBox" SelectedValuePath="Tag" SelectionChanged="OnLaunchMonitorChanged">
+                                <ComboBoxItem Tag="cursor" Content="Monitor kursora" />
+                                <ComboBoxItem Tag="active" Content="Monitor aktywnego okna" />
+                                <ComboBoxItem Tag="primary" Content="Monitor główny" />
+                            </ComboBox>
                             <TextBlock Style="{StaticResource H2}" Text="Co pokazywać" Margin="0,14,0,6" />
                             <CheckBox x:Name="ShowFilesBox" Style="{StaticResource Switch}" Click="OnToggle">
                                 <StackPanel>

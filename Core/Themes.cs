@@ -57,8 +57,16 @@ public static class Themes
 
     private static Color A(Color c, byte alpha) => Color.FromArgb(alpha, c.R, c.G, c.B);
 
+    public static bool IsAccent(string hex) =>
+        hex.Length == 7 && hex[0] == '#' && hex.Skip(1).All(Uri.IsHexDigit);
+
     public static void Apply(Theme t)
     {
+        if (Settings.Current.CustomAccent is { } hex && IsAccent(hex))
+        {
+            var accent = Hex(hex);
+            t = t with { Accent = accent, AccentSoft = Mix(accent, Colors.White, 0.45) };
+        }
         Current = t;
         var ink = t.Light ? Color.FromRgb(16, 16, 24) : Colors.White; // base for text and overlays
         var res = Application.Current.Resources;

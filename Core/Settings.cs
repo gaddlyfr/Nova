@@ -20,6 +20,8 @@ public sealed class Settings
     /// <summary>Raised after any change was saved (pins, exclusions, sources…).</summary>
     public static event Action? Changed;
 
+    public string? CustomAccent { get; set; }
+    public string LaunchMonitor { get; set; } = "cursor";
     public string Theme { get; set; } = "fiolet";
 
     /// <summary>alt = Alt+Spacja, ctrlalt = Ctrl+Alt+Spacja, ctrl = Ctrl+Spacja.</summary>

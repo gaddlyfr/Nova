@@ -49,6 +49,26 @@ public static partial class Reminders
         Save();
     }
 
+    public static void Reschedule(string id, DateTime due)
+    {
+        var reminder = _items.Find(r => r.Id == id);
+        if (reminder == null) throw new InvalidOperationException("Przypomnienie nie jest już dostępne.");
+        var oldDue = reminder.Due;
+        reminder.Due = due;
+        var pendingFile = FilePath + ".tmp";
+        try
+        {
+            Directory.CreateDirectory(AppPaths.DataDir);
+            File.WriteAllText(pendingFile, JsonSerializer.Serialize(_items));
+            File.Move(pendingFile, FilePath, overwrite: true);
+        }
+        catch
+        {
+            reminder.Due = oldDue;
+            throw;
+        }
+    }
+
     public static void Cancel(string id)
     {
         _items.RemoveAll(r => r.Id == id);

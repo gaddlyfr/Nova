@@ -15,6 +15,9 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
     public event Action? QuitRequested;
     public event Action? AppsLoaded;
     public event Action? SettingsRequested;
+    public event Action<string, string>? ShortcutEditorRequested;
+    public event Action<string>? ReminderEditorRequested;
+    public event Action<string>? FilePreviewRequested;
     public event Action? UpdateCheckRequested;
 
     /// <summary>Asks the window to replace the query (e.g. "Historia schowka" → "schowek ").</summary>
@@ -78,11 +81,28 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
             return list;
         }
 
-        var special = SpecialQuery(q);
-        if (special != null) return special;
+        var scoped = SearchScope(q, out var filter);
+        if (scoped == "plik") return [];
+        if (scoped == "okna") return WindowItems(filter);
+        if (scoped == "apka")
+        {
+            var hiddenApps = settings.Hidden.Select(h => h.Id).ToHashSet();
+            var pinnedApps = settings.Pinned.Select(h => h.Id).ToHashSet();
+            return Match(Text.Norm(filter), MaxMatches, hiddenApps, pinnedApps, settings, appsOnly: true);
+        }
+
+        var normalized = Text.Norm(q);
+        if (normalized is "plik" or "apka" or "okna" &&
+            settings.Shortcuts.FirstOrDefault(s => Text.Norm(s.Keyword) == normalized) is { } exact &&
+            !settings.IsHidden(ShortcutId(exact)))
+            return [Mark(ShortcutItem(exact), settings.IsPinned(ShortcutId(exact)))];
 
         var custom = ShortcutWithText(q);
+        bool hasScopedShortcut = Text.Norm(q.Split(' ', 2)[0]) is "plik" or "apka" or "okna" && custom != null;
+        var special = hasScopedShortcut ? null : SpecialQuery(q);
+        if (special != null) return special;
         if (custom != null) list.Add(custom);
+
 
         var web = WebPrefixItem(q);
         if (web != null) list.Add(web);
@@ -106,7 +126,7 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
     }
 
     /// <summary>Apps and commands matching the (normalized) query, best first.</summary>
-    private List<ResultItem> Match(string nq, int max, HashSet<string>? hidden, HashSet<string>? pinned, Settings? settings)
+    private List<ResultItem> Match(string nq, int max, HashSet<string>? hidden, HashSet<string>? pinned, Settings? settings, bool appsOnly = false)
     {
         var matches = new List<(int Score, string Title, Func<ResultItem> Make)>();
 
@@ -115,7 +135,7 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
             var id = AppId(app);
             if (hidden != null && hidden.Contains(id)) continue;
             if (settings != null && settings.IsExcludedByWords(app.NormName)) continue;
-            int s = Text.Score(nq, app.NormName);
+            int s = nq.Length == 0 ? 1 : Text.Score(nq, app.NormName);
             if (s > 0)
             {
                 var a = app;
@@ -124,29 +144,17 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
             }
         }
 
-        foreach (var cmd in Commands)
+        if (!appsOnly)
         {
-            if (hidden != null && hidden.Contains(cmd.Id)) continue;
-            int s = cmd.Keywords.Max(k => Text.Score(nq, k));
-            if (s > 0)
-            {
-                var c = cmd;
-                bool pin = pinned?.Contains(c.Id) == true;
-                matches.Add((s + c.Bonus + Usage.Boost(c.Id) + (pin ? 500 : 0), c.Title, () => Mark(CommandItem(c), pin)));
-            }
-        }
+            matches.AddRange(MatchCommands(nq, hidden, pinned));
+            matches.AddRange(MatchShortcuts(nq, hidden, pinned));
 
-        matches.AddRange(MatchShortcuts(nq, hidden, pinned));
-
-        if (settings is { ShowWindows: true })
-        {
-            foreach (var w in _windows)
+            if (settings is { ShowWindows: true })
             {
-                int s = Text.Score(nq, w.NormText);
-                if (s > 0)
+                foreach (var w in _windows)
                 {
-                    var win = w;
-                    matches.Add((s - 60, w.Title, () => WindowItem(win)));
+                    int s = Text.Score(nq, w.NormText);
+                    if (s > 0) matches.Add((s - 60, w.Title, () => WindowItem(w)));
                 }
             }
         }
@@ -157,6 +165,22 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
             .Take(max)
             .Select(m => m.Make())
             .ToList();
+    }
+
+    private IEnumerable<(int Score, string Title, Func<ResultItem> Make)> MatchCommands(
+        string nq, HashSet<string>? hidden, HashSet<string>? pinned)
+    {
+        foreach (var cmd in Commands)
+        {
+            if (hidden != null && hidden.Contains(cmd.Id)) continue;
+            int s = cmd.Keywords.Max(k => Text.Score(nq, k));
+            if (s > 0)
+            {
+                var c = cmd;
+                bool pin = pinned?.Contains(c.Id) == true;
+                yield return (s + c.Bonus + Usage.Boost(c.Id) + (pin ? 500 : 0), c.Title, () => Mark(CommandItem(c), pin));
+            }
+        }
     }
 
     private static ResultItem Mark(ResultItem item, bool pinned)
@@ -172,12 +196,28 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
         return nq.Length == 0 ? [] : Match(nq, 8, null, null, null);
     }
 
+    internal static string? SearchScope(string query, out string filter)
+    {
+        query = query.Trim();
+        int separator = query.IndexOf(' ');
+        string prefix = Text.Norm(separator < 0 ? query : query[..separator]);
+        filter = separator < 0 ? "" : query[(separator + 1)..].Trim();
+        if (prefix is not ("apka" or "plik" or "okna")) return null;
+        return Settings.Current.Shortcuts.Any(s => Text.Norm(s.Keyword) == prefix) ? null : prefix;
+    }
+
     public static bool ShouldSearchFiles(string q) =>
-        Settings.Current.ShowFiles && q.Trim().Length >= 3 && !q.TrimStart().StartsWith('>');
+        SearchScope(q, out var filter) switch
+        {
+            "plik" => filter.Length >= 3,
+            "apka" or "okna" => false,
+            _ => Settings.Current.ShowFiles && q.Trim().Length >= 3 && !q.TrimStart().StartsWith('>'),
+        };
 
     public async Task<List<ResultItem>> SearchFilesAsync(string q, CancellationToken ct)
     {
         var settings = Settings.Current;
+        if (SearchScope(q, out var filter) == "plik") q = filter;
         var paths = await FileSearch.SearchAsync(q, 12, ct);
         return paths
             .Where(p => !settings.IsHidden("file:" + p)
@@ -451,6 +491,8 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
             C("sys:nova-settings", "Ustawienia Nova", "Motyw, przypięte, wyjątki, skrót klawiszowy", "",
                 "settings|ustawienia|ustawienia nova|nova|motyw|motywy|theme|wyglad|kolory|przypiete|wyjatki|preferencje",
                 () => SettingsRequested?.Invoke(), bonus: 400),
+            C("sys:color-picker", "Próbnik koloru", "Kliknij piksel, aby skopiować HEX · Esc anuluje", "",
+                "kolor|próbnik koloru|color picker", ColorPicker.Show, bonus: 500),
             C("sys:lock", "Zablokuj komputer", "Ekran blokady", "", "zablokuj|lock|blokada", () => Native.LockWorkStation()),
             C("sys:sleep", "Uśpij", "Tryb uśpienia", "", "uspij|sleep|uspienie", () => Native.SetSuspendState(false, false, false)),
             C("sys:shutdown", "Wyłącz komputer", "Zamyka system", "", "wylacz|shutdown|zamknij system|power off",
