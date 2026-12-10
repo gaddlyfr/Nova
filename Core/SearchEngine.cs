@@ -211,6 +211,8 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
         {
             "plik" => filter.Length >= 3,
             "apka" or "okna" => false,
+            _ when Text.Norm(q.Trim()).StartsWith("ostatnie pliki ", StringComparison.Ordinal) ||
+                Text.Norm(q.Trim()) == "ostatnie pliki" => false,
             _ => Settings.Current.ShowFiles && q.Trim().Length >= 3 && !q.TrimStart().StartsWith('>'),
         };
 
@@ -516,7 +518,9 @@ public sealed partial class SearchEngine(UsageStore usage, CurrencyService fx)
                 () => ShellOpen("ms-settings:sound")),
             C("sys:wl-reload", "Nova: odśwież listę aplikacji", "", "", "odswiez|reload|reindex",
                 () => ReloadRequested?.Invoke()),
-            F("sys:clip", "Historia schowka", "Ostatnio skopiowane teksty · wpisz: schowek", "",
+            F("sys:recent-files", "Ostatnie pliki Windows", "Wpisz fragment nazwy lub format, np. pdf", "",
+                "ostatnie pliki|recent files", "ostatnie pliki "),
+            F("sys:clip", "Historia schowka", "Filtruj tekst, np. clip faktura", "",
                 "schowek|clip|clipboard|historia schowka|wklej|paste", "schowek "),
             F("sys:emoji", "Emoji i symbole", "Wpisz dwukropek, np. :serce, :ok, :strzalka", "", "emoji|emotki|symbole|symbol|znaki", ":"),
             F("sys:windows", "Przełącz okno", "Otwarte okna · wpisz: okna", "", "okna|okno|przelacz|switch|windows|alt tab", "okna "),

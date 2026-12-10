@@ -40,6 +40,10 @@ public sealed partial class SearchEngine
             return Emoji.Search(q[1..], 40).Select(EmojiItem).DefaultIfEmpty(Info("Nie ma takiego emoji", "Spróbuj po polsku lub angielsku, np. :serce, :heart, :ok", "")).ToList();
 
         if (Keyword(q, ClipWords) is { } clipFilter) return ClipboardItems(clipFilter);
+        var normalized = Text.Norm(q);
+        const string recentFiles = "ostatnie pliki";
+        if (normalized == recentFiles || normalized.StartsWith(recentFiles + " ", StringComparison.Ordinal))
+            return RecentFileItems(normalized[recentFiles.Length..].Trim());
         if (Keyword(q, NotesWords) is { } notesFilter) return NoteItems(notesFilter);
         if (Keyword(q, NoteWords) is { } noteText)
         {
@@ -75,6 +79,28 @@ public sealed partial class SearchEngine
             return [Info(nf.Length == 0 ? "Historia schowka jest pusta" : "Nic nie pasuje",
                 "Skopiuj tekst (Ctrl+C) — pojawi się tutaj. Historia jest tylko w pamięci.", "")];
         return items;
+    }
+
+    private static List<ResultItem> RecentFileItems(string filter)
+    {
+        var settings = Settings.Current;
+        var terms = filter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var items = RecentWindowsFiles.Get()
+            .Where(path => File.Exists(path) &&
+                !settings.IsHidden("file:" + path) &&
+                !settings.IsInExcludedFolder(path) &&
+                !settings.IsExcludedByWords(Text.Norm(Path.GetFileName(path))))
+            .Where(path =>
+            {
+                string name = Text.Norm(Path.GetFileName(path));
+                return terms.All(term => name.Contains(term, StringComparison.Ordinal));
+            })
+            .Take(15)
+            .Select(path => Mark(FileItem(path), settings.IsPinned("file:" + path)))
+            .ToList();
+
+        return items.Count > 0 ? items : [Info("Brak pasujących ostatnich plików",
+            "Nova korzysta z historii ostatnich plików Windows.", "")];
     }
 
     private static ResultItem ClipItem(ClipEntry e, int index)
@@ -288,6 +314,11 @@ public sealed partial class SearchEngine
         if (path != null)
         {
             bool isDir = Directory.Exists(path);
+            if (isDir && id.StartsWith("file:"))
+            {
+                foreach (var editor in FolderEditors.Find(_apps))
+                    Add("Otwórz w " + editor.Name, "", "", () => FolderEditors.Open(editor.Executable, path));
+            }
             if (id.StartsWith("file:") && !isDir && File.Exists(path))
             {
                 if (FilePreviewWindow.CanPreview(path))
